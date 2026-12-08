@@ -1,5 +1,8 @@
 name: Build Android & iOS
 
+permissions:
+  contents: write
+
 on:
   workflow_dispatch:
   push:
@@ -101,3 +104,41 @@ jobs:
         with:
           name: qingzhou-campus-ios-unsigned-ipa
           path: qingzhou-campus-ios-unsigned.ipa
+
+  publish-release:
+    name: Publish Latest Release
+    needs: [build-android, build-ios]
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+
+    steps:
+      - name: Download Android APK
+        uses: actions/download-artifact@v4
+        with:
+          name: qingzhou-campus-android-arm64-v8a
+          path: dist
+
+      - name: Download iOS IPA
+        uses: actions/download-artifact@v4
+        with:
+          name: qingzhou-campus-ios-unsigned-ipa
+          path: dist
+
+      - name: Rename and Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mv dist/app-arm64-v8a-release.apk dist/qingzhou-campus-android-arm64-v8a.apk
+          if gh release view latest --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload latest \
+              dist/qingzhou-campus-android-arm64-v8a.apk \
+              dist/qingzhou-campus-ios-unsigned.ipa \
+              --clobber --repo "${{ github.repository }}"
+          else
+            gh release create latest \
+              dist/qingzhou-campus-android-arm64-v8a.apk \
+              dist/qingzhou-campus-ios-unsigned.ipa \
+              --title "轻舟校园 Latest Build" \
+              --notes "自动构建产物（Android arm64-v8a APK + iOS 未签名 IPA）" \
+              --repo "${{ github.repository }}"
+          fi
