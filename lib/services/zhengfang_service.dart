@@ -1,453 +1,767 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:dio/dio.dart';
-import 'package:html/parser.dart' as html_parser;
-import 'package:pointycastle/asymmetric/pkcs1.dart';
-import 'package:pointycastle/asymmetric/rsa.dart';
-import 'package:pointycastle/pointycastle.dart';
-import 'package:qingzhou_campus/models/course_item.dart';
+import '../core/cookie_jar.dart';
+import '../core/crypto_utils.dart';
+import '../models/campus_models.dart';
 
-/// 正方教务学年学期选项
-class ZhengfangSemesterOptions {
-  final String selectedXnm;
-  final String selectedXqm;
-  final Map<String, String> xnmOptions; // label -> value (e.g. "2026-2027" -> "2026")
-  final Map<String, String> xqmOptions; // label -> value (e.g. "第1学期" -> "3")
+const String defaultXcuJwxtUrl = 'https://jwglxt.xcu.edu.cn/jwglxt/';
 
-  const ZhengfangSemesterOptions({
-    required this.selectedXnm,
-    required this.selectedXqm,
-    required this.xnmOptions,
-    required this.xqmOptions,
-  });
-
-  static ZhengfangSemesterOptions fallback() {
-    final now = DateTime.now();
-    final currentAcademicYear = now.month >= 8 ? now.year : now.year - 1;
-    final currentXqm = (now.month >= 2 && now.month <= 7) ? '12' : '3';
-    final Map<String, String> years = {};
-    for (int y = currentAcademicYear + 1; y >= currentAcademicYear - 4; y--) {
-      years['$y-${y + 1}'] = '$y';
+String normalizeJwxtUrl(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return defaultXcuJwxtUrl;
+  final withScheme = RegExp(r'^https?://', caseSensitive: false).hasMatch(trimmed)
+      ? trimmed
+      : 'https://$trimmed';
+  final uri = Uri.parse(withScheme);
+  var p = uri.path;
+  for (final m in const ['/xtgl/', '/kbcx/', '/cjcx/', '/kwgl/', '/cdjy/']) {
+    final idx = p.indexOf(m);
+    if (idx >= 0) {
+      p = p.substring(0, idx + 1);
+      break;
     }
-    return ZhengfangSemesterOptions(
-      selectedXnm: '$currentAcademicYear',
-      selectedXqm: currentXqm,
-      xnmOptions: years,
-      xqmOptions: const {
-        '第1学期': '3',
-        '第2学期': '12',
-        '第3学期': '16',
-      },
-    );
   }
+  if (!p.endsWith('/')) p = '$p/';
+  final portPart = uri.hasPort ? ':${uri.port}' : '';
+  return '${uri.scheme}://${uri.host}$portPart$p';
 }
 
-/// 自研新版正方教务系统（jwglxt）客户端
-class ZhengfangService {
-  static const String _ua =
-      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
-      '(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
+({int start, int end}) parseSectionRange(String? raw) {
+  final matches = RegExp(r'\d+').allMatches(raw ?? '');
+  final nums = matches.map((m) => int.parse(m.group(0)!)).toList();
+  if (nums.isEmpty) return (start: 1, end: 2);
+  final start = nums.first.clamp(1, 12);
+  final end = nums.last.clamp(start, 12);
+  return (start: start, end: end);
+}
 
-  final Dio _dio;
-
-  ZhengfangService()
-      : _dio = Dio(
-          BaseOptions(
-            connectTimeout: const Duration(seconds: 15),
-            receiveTimeout: const Duration(seconds: 20),
-            validateStatus: (_) => true,
-            followRedirects: false,
-          ),
-        );
-
-  static String _originOf(String baseUrl) {
-    final uri = Uri.parse(baseUrl);
-    if (uri.hasPort &&
-        !((uri.scheme == 'http' && uri.port == 80) ||
-            (uri.scheme == 'https' && uri.port == 443))) {
-      return '${uri.scheme}://${uri.host}:${uri.port}';
-    }
-    return '${uri.scheme}://${uri.host}';
-  }
-
-  static String _mergeCookies(
-    Map<String, String> store,
-    List<String>? setCookies,
-  ) {
-    if (setCookies != null) {
-      for (final raw in setCookies) {
-        final kv = raw.split(';').first.trim();
-        final eq = kv.indexOf('=');
-        if (eq <= 0) continue;
-        final name = kv.substring(0, eq).trim();
-        final value = kv.substring(eq + 1).trim();
-        if (value.isEmpty || value == 'deleteMe') {
-          store.remove(name);
-        } else {
-          store[name] = value;
-        }
+List<int> parseWeeks(String? raw) {
+  final cleaned = (raw ?? '').replaceAll(RegExp(r'周|\s'), '');
+  if (cleaned.isEmpty) return List<int>.generate(16, (i) => i + 1);
+  final set = <int>{};
+  for (final part in cleaned.split(',')) {
+    if (part.isEmpty) continue;
+    final isOdd = part.contains('单');
+    final isEven = part.contains('双');
+    final rangeMatch = RegExp(r'(\d+)-(\d+)').firstMatch(part);
+    if (rangeMatch != null) {
+      final s = int.parse(rangeMatch.group(1)!);
+      final e = int.parse(rangeMatch.group(2)!);
+      for (var w = s; w <= e && w <= 30; w++) {
+        if (w < 1) continue;
+        if (isOdd && w % 2 == 0) continue;
+        if (isEven && w % 2 != 0) continue;
+        set.add(w);
+      }
+    } else {
+      final single = RegExp(r'\d+').firstMatch(part);
+      if (single != null) {
+        final w = int.parse(single.group(0)!);
+        if (w >= 1 && w <= 30) set.add(w);
       }
     }
-    return store.entries.map((e) => '${e.key}=${e.value}').join('; ');
+  }
+  final list = set.toList()..sort();
+  return list;
+}
+
+({List<SelectOption> options, String selected}) parseSelectFromHtml(
+  String html,
+  String id,
+) {
+  final m = RegExp(
+    '<select[^>]*id="$id"[^>]*>([\\s\\S]*?)</select>',
+    caseSensitive: false,
+  ).firstMatch(html);
+  if (m == null) return (options: <SelectOption>[], selected: '');
+  final body = m.group(1) ?? '';
+  final options = <SelectOption>[];
+  var selected = '';
+  for (final om in RegExp(
+    r'<option([^>]*)>([\s\S]*?)</option>',
+    caseSensitive: false,
+  ).allMatches(body)) {
+    final attrs = om.group(1) ?? '';
+    final label = (om.group(2) ?? '').replaceAll(RegExp(r'<[^>]+>'), '').trim();
+    final vm = RegExp(r'value="([^"]*)"', caseSensitive: false).firstMatch(attrs);
+    final value = vm?.group(1)?.trim() ?? '';
+    if (label.isEmpty) continue;
+    options.add(SelectOption(label: label, value: value));
+    if (RegExp(r'selected', caseSensitive: false).hasMatch(attrs)) {
+      selected = value;
+    }
+  }
+  if (selected.isEmpty && options.isNotEmpty) {
+    selected = options.first.value;
+  }
+  return (options: options, selected: selected);
+}
+
+class ZhengfangPrepareResult {
+  final bool ok;
+  final String baseUrl;
+  final bool needCaptcha;
+  final Uint8List? captchaBytes;
+
+  const ZhengfangPrepareResult({
+    required this.ok,
+    required this.baseUrl,
+    required this.needCaptcha,
+    this.captchaBytes,
+  });
+}
+
+class ZhengfangSemestersResult {
+  final bool verified;
+  final List<SelectOption> xnmOptions;
+  final String selectedXnm;
+  final List<SelectOption> xqmOptions;
+  final String selectedXqm;
+
+  const ZhengfangSemestersResult({
+    required this.verified,
+    required this.xnmOptions,
+    required this.selectedXnm,
+    required this.xqmOptions,
+    required this.selectedXqm,
+  });
+}
+
+class ZhengfangLoginResult {
+  final bool ok;
+  final String message;
+  final bool needCaptcha;
+  final Uint8List? captchaBytes;
+  final ZhengfangSemestersResult? semesters;
+
+  const ZhengfangLoginResult({
+    required this.ok,
+    required this.message,
+    this.needCaptcha = false,
+    this.captchaBytes,
+    this.semesters,
+  });
+}
+
+class ZhengfangScheduleResult {
+  final String studentName;
+  final String studentId;
+  final String semesterLabel;
+  final List<CourseItem> courses;
+
+  const ZhengfangScheduleResult({
+    required this.studentName,
+    required this.studentId,
+    required this.semesterLabel,
+    required this.courses,
+  });
+}
+
+class ZhengfangGradesResult {
+  final GradeSummary summary;
+  final List<GradeItem> grades;
+
+  const ZhengfangGradesResult({
+    required this.summary,
+    required this.grades,
+  });
+}
+
+class FreeClassroomOptions {
+  final List<SelectOption> campuses;
+  final List<SelectOption> buildings;
+  final String selectedCampus;
+  final String selectedBuilding;
+
+  const FreeClassroomOptions({
+    required this.campuses,
+    required this.buildings,
+    this.selectedCampus = '',
+    this.selectedBuilding = '',
+  });
+}
+
+/// 正方教务 5 合一客户端（与 lab-web/zhengfang.mjs 完全一致）
+class ZhengfangService {
+  final AppCookieJar jar;
+  final HttpSessionClient client;
+
+  String baseUrl = defaultXcuJwxtUrl;
+  String _csrftoken = '';
+  bool needCaptcha = false;
+  bool loggedIn = false;
+  String studentName = '';
+
+  ZhengfangService({AppCookieJar? jar, HttpSessionClient? client})
+      : jar = jar ?? AppCookieJar(),
+        client = client ?? HttpSessionClient();
+
+  String _origin() {
+    final u = Uri.parse(baseUrl);
+    final portPart = u.hasPort ? ':${u.port}' : '';
+    return '${u.scheme}://${u.host}$portPart';
   }
 
-  /// 使用正方下发的 Base64 RSA 公钥加密密码
-  static String encryptPassword(
-    String password,
-    String modulusB64,
-    String exponentB64,
-  ) {
-    String b64ToHex(String b64) => base64
-        .decode(b64)
-        .map((b) => b.toRadixString(16).padLeft(2, '0'))
-        .join();
-    final modulus = BigInt.parse(b64ToHex(modulusB64), radix: 16);
-    final exponent = BigInt.parse(b64ToHex(exponentB64), radix: 16);
-    final pubKey = RSAPublicKey(modulus, exponent);
-    final cipher = PKCS1Encoding(RSAEngine())
-      ..init(true, PublicKeyParameter<RSAPublicKey>(pubKey));
-    final encrypted = cipher.process(Uint8List.fromList(utf8.encode(password)));
-    return base64.encode(encrypted);
+  Future<ZhengfangPrepareResult> prepare([String? rawUrl]) async {
+    baseUrl = normalizeJwxtUrl(rawUrl ?? baseUrl);
+    jar.clear();
+    final loginUrl = '${baseUrl}xtgl/login_slogin.html';
+    final resp = await client.request(jar, loginUrl);
+    final html = resp.text;
+
+    final csrfMatch = RegExp(
+          r'id="csrftoken"[^>]*value="([^"]+)"',
+          caseSensitive: false,
+        ).firstMatch(html) ??
+        RegExp(
+          r'name="csrftoken"[^>]*value="([^"]+)"',
+          caseSensitive: false,
+        ).firstMatch(html);
+    _csrftoken = csrfMatch?.group(1) ?? '';
+
+    needCaptcha = RegExp(
+          r'id="yzmDiv"[^>]*style="[^"]*display\s*:\s*block',
+          caseSensitive: false,
+        ).hasMatch(html) ||
+        (RegExp(r'id="yzm"', caseSensitive: false).hasMatch(html) &&
+            !RegExp(
+              r'id="yzmDiv"[^>]*display\s*:\s*none',
+              caseSensitive: false,
+            ).hasMatch(html));
+
+    Uint8List? capBytes;
+    if (needCaptcha) {
+      capBytes = await fetchCaptchaBytes();
+    }
+    return ZhengfangPrepareResult(
+      ok: resp.statusCode == 200 && _csrftoken.isNotEmpty,
+      baseUrl: baseUrl,
+      needCaptcha: needCaptcha,
+      captchaBytes: capBytes,
+    );
   }
 
-  /// 学号 + 密码直连正方教务系统，返回有效会话 Cookie 与学生姓名
-  Future<({String cookie, String studentName})> loginWithPassword({
-    required String baseUrl,
+  Future<Uint8List> fetchCaptchaBytes() async {
+    final capUrl = '${baseUrl}kaptcha?time=${DateTime.now().millisecondsSinceEpoch}';
+    final resp = await client.request(
+      jar,
+      capUrl,
+      headers: {'Referer': '${baseUrl}xtgl/login_slogin.html'},
+      binary: true,
+    );
+    return resp.bytes;
+  }
+
+  Future<ZhengfangLoginResult> login({
+    String? rawUrl,
     required String username,
     required String password,
+    String yzm = '',
   }) async {
-    final origin = _originOf(baseUrl);
-    final cookieMap = <String, String>{};
-
-    // 1. 拉取登录页获取 csrftoken 与初始会话 Cookie
-    final loginPageUrl = '${baseUrl}xtgl/login_slogin.html';
-    final initResp = await _dio.get(
-      loginPageUrl,
-      options: Options(headers: {'User-Agent': _ua}),
-    );
-    if (initResp.statusCode != 200) {
-      throw Exception('无法访问正方登录页 (HTTP ${initResp.statusCode})，请确认已连接校园网或网址正确');
+    final norm = normalizeJwxtUrl(rawUrl ?? baseUrl);
+    if (_csrftoken.isEmpty || norm != baseUrl) {
+      await prepare(norm);
     }
-    final initHtml = initResp.data?.toString() ?? '';
-    final doc = html_parser.parse(initHtml);
-    final csrfToken = doc.getElementById('csrftoken')?.attributes['value'];
-    if (csrfToken == null || csrfToken.isEmpty) {
-      throw Exception('未能读取登录令牌（csrftoken），建议切换「网页登录抓取」模式');
-    }
-    String cookie = _mergeCookies(cookieMap, initResp.headers['set-cookie']);
-
-    // 2. 获取 RSA 公钥
-    final pkResp = await _dio.get(
-      '${baseUrl}xtgl/login_getPublicKey.html',
-      queryParameters: {'time': DateTime.now().millisecondsSinceEpoch},
-      options: Options(headers: {
-        'User-Agent': _ua,
-        'Referer': loginPageUrl,
-        'Cookie': cookie,
+    final loginUrl = '${baseUrl}xtgl/login_slogin.html';
+    final pkResp = await client.request(
+      jar,
+      '${baseUrl}xtgl/login_getPublicKey.html?time=${DateTime.now().millisecondsSinceEpoch}',
+      headers: {
+        'Referer': loginUrl,
         'X-Requested-With': 'XMLHttpRequest',
-      }),
+      },
     );
-    if (pkResp.statusCode != 200) {
-      throw Exception('获取加密公钥失败 (HTTP ${pkResp.statusCode})');
-    }
-    final pkData = pkResp.data is Map
-        ? Map<String, dynamic>.from(pkResp.data as Map)
-        : jsonDecode(pkResp.data.toString()) as Map<String, dynamic>;
-    final modulus = pkData['modulus']?.toString() ?? '';
-    final exponent = pkData['exponent']?.toString() ?? '';
+    final pkJson = Map<String, dynamic>.from(jsonDecode(pkResp.text) as Map);
+    final modulus = (pkJson['modulus'] ?? '').toString();
+    final exponent = (pkJson['exponent'] ?? '').toString();
     if (modulus.isEmpty || exponent.isEmpty) {
-      throw Exception('教务公钥格式异常，建议切换「网页登录抓取」模式');
+      throw Exception('获取正方 RSA 公钥失败');
     }
-    cookie = _mergeCookies(cookieMap, pkResp.headers['set-cookie']);
 
-    // 3. 加密密码并提交登录表单
-    final encryptedMm = encryptPassword(password, modulus, exponent);
-    final formBody = [
-      'csrftoken=${Uri.encodeQueryComponent(csrfToken)}',
+    final enMm = encryptZhengfangPassword(password, modulus, exponent);
+    final bodyParts = <String>[
+      'csrftoken=${Uri.encodeQueryComponent(_csrftoken)}',
       'language=zh_CN',
       'ydType=',
       'yhm=${Uri.encodeQueryComponent(username.trim())}',
-      'mm=${Uri.encodeQueryComponent(encryptedMm)}',
-      'mm=${Uri.encodeQueryComponent(encryptedMm)}',
-    ].join('&');
-
-    final postResp = await _dio.post(
-      loginPageUrl,
-      data: formBody,
-      options: Options(
-        contentType: 'application/x-www-form-urlencoded; charset=UTF-8',
-        headers: {
-          'User-Agent': _ua,
-          'Origin': origin,
-          'Referer': loginPageUrl,
-          'Cookie': cookie,
-        },
-      ),
-    );
-
-    if (postResp.statusCode == 200) {
-      final errDoc = html_parser.parse(postResp.data?.toString() ?? '');
-      final tips = errDoc.getElementById('tips')?.text.trim() ?? '';
-      if (tips.isNotEmpty) {
-        throw Exception(tips);
-      }
-      throw Exception('登录未通过，请检查学号密码或改用「网页登录抓取」模式');
-    }
-    if (postResp.statusCode != 302) {
-      throw Exception('登录返回异常状态码 (HTTP ${postResp.statusCode})');
+      'mm=${Uri.encodeQueryComponent(enMm)}',
+      'mm=${Uri.encodeQueryComponent(enMm)}',
+    ];
+    if (yzm.trim().isNotEmpty) {
+      bodyParts.add('yzm=${Uri.encodeQueryComponent(yzm.trim())}');
     }
 
-    cookie = _mergeCookies(cookieMap, postResp.headers['set-cookie']);
-    if (cookie.isEmpty) {
-      throw Exception('未获取到有效登录 Cookie');
-    }
-
-    String studentName = '';
-    try {
-      studentName = await fetchStudentName(baseUrl: baseUrl, cookie: cookie);
-    } catch (_) {}
-
-    return (cookie: cookie, studentName: studentName);
-  }
-
-  /// 获取当前登录学生姓名
-  Future<String> fetchStudentName({
-    required String baseUrl,
-    required String cookie,
-  }) async {
-    final resp = await _dio.get(
-      '${baseUrl}xtgl/index_cxYhxxIndex.html',
-      queryParameters: {
-        'xt': 'jw',
-        'localeKey': 'zh_CN',
-        '_': DateTime.now().millisecondsSinceEpoch,
-        'gnmkdm': 'index',
+    final postResp = await client.request(
+      jar,
+      loginUrl,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+        'Origin': _origin(),
+        'Referer': loginUrl,
       },
-      options: Options(headers: {
-        'User-Agent': _ua,
-        'Referer': '${baseUrl}xtgl/index_initMenu.html',
-        'Cookie': cookie,
+      body: bodyParts.join('&'),
+      followRedirects: true,
+    );
+
+    if (postResp.finalUrl.contains('login_slogin')) {
+      final tipsMatch = RegExp(
+        r'id="tips"[^>]*>([\s\S]*?)</p>',
+        caseSensitive: false,
+      ).firstMatch(postResp.text);
+      final tips = tipsMatch != null
+          ? (tipsMatch.group(1) ?? '')
+              .replaceAll(RegExp(r'<[^>]+>'), '')
+              .replaceAll(RegExp(r'\s+'), ' ')
+              .trim()
+          : '登录未通过（请检查学号密码或验证码）';
+      final newCsrf = RegExp(
+        r'id="csrftoken"[^>]*value="([^"]+)"',
+        caseSensitive: false,
+      ).firstMatch(postResp.text);
+      if (newCsrf != null) {
+        _csrftoken = newCsrf.group(1) ?? _csrftoken;
+      }
+      final showCaptcha =
+          RegExp(r'id="yzm"', caseSensitive: false).hasMatch(postResp.text);
+      Uint8List? capBytes;
+      if (showCaptcha) {
+        needCaptcha = true;
+        capBytes = await fetchCaptchaBytes();
+      }
+      return ZhengfangLoginResult(
+        ok: false,
+        message: tips.isEmpty ? '登录未通过' : tips,
+        needCaptcha: showCaptcha,
+        captchaBytes: capBytes,
+      );
+    }
+
+    loggedIn = true;
+    final semesters = await fetchSemesters();
+    return ZhengfangLoginResult(
+      ok: true,
+      message: '正方教务登录成功',
+      semesters: semesters,
+    );
+  }
+
+  Future<ZhengfangLoginResult> loginWithCookie(
+    String? rawUrl,
+    String cookieHeader,
+  ) async {
+    baseUrl = normalizeJwxtUrl(rawUrl ?? baseUrl);
+    jar.clear();
+    final host = Uri.parse(baseUrl).host;
+    jar.importHeaderString(cookieHeader, host);
+    final semesters = await fetchSemesters();
+    if (!semesters.verified) {
+      return const ZhengfangLoginResult(
+        ok: false,
+        message: 'Cookie 无效或已过期，未能访问课表页面',
+      );
+    }
+    loggedIn = true;
+    return ZhengfangLoginResult(
+      ok: true,
+      message: 'Cookie 校验通过',
+      semesters: semesters,
+    );
+  }
+
+  Future<ZhengfangSemestersResult> fetchSemesters() async {
+    final idxUrl = '${baseUrl}kbcx/xskbcx_cxXskbcxIndex.html?gnmkdm=N2151&layout=default';
+    final resp = await client.request(jar, idxUrl);
+    final html = resp.text;
+    final verified = resp.statusCode == 200 &&
+        !resp.finalUrl.contains('login_slogin') &&
+        RegExp(r'id="xnm"', caseSensitive: false).hasMatch(html);
+    final xnm = parseSelectFromHtml(html, 'xnm');
+    final xqm = parseSelectFromHtml(html, 'xqm');
+    final xnmOpts = xnm.options.where((o) => o.value.isNotEmpty).toList();
+    final xqmOpts = xqm.options.where((o) => o.value.isNotEmpty).toList();
+    return ZhengfangSemestersResult(
+      verified: verified,
+      xnmOptions: xnmOpts,
+      selectedXnm: xnm.selected.isNotEmpty
+          ? xnm.selected
+          : (xnmOpts.isNotEmpty ? xnmOpts.first.value : ''),
+      xqmOptions: xqmOpts,
+      selectedXqm: xqm.selected.isNotEmpty
+          ? xqm.selected
+          : (xqmOpts.isNotEmpty ? xqmOpts.first.value : ''),
+    );
+  }
+
+  Future<Map<String, dynamic>> _postJson(
+    String path,
+    String refererPath,
+    Map<String, String> form,
+  ) async {
+    final body = form.entries
+        .map((e) =>
+            '${Uri.encodeQueryComponent(e.key)}=${Uri.encodeQueryComponent(e.value)}')
+        .join('&');
+    final resp = await client.request(
+      jar,
+      '$baseUrl$path',
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+        'Origin': _origin(),
+        'Referer': '$baseUrl$refererPath',
         'X-Requested-With': 'XMLHttpRequest',
-      }),
+      },
+      body: body,
     );
-    if (resp.statusCode != 200) return '';
-    final doc = html_parser.parse(resp.data?.toString() ?? '');
-    final headings = doc.getElementsByClassName('media-heading');
-    if (headings.isEmpty) return '';
-    return headings.first.text.split('\u00A0').first.trim();
-  }
-
-  /// 拉取正方教务课表页的学年/学期下拉选项
-  Future<ZhengfangSemesterOptions> fetchSemesterOptions({
-    required String baseUrl,
-    required String cookie,
-  }) async {
+    if (resp.statusCode == 901 || resp.finalUrl.contains('login_slogin')) {
+      loggedIn = false;
+      throw Exception('正方会话已过期，请重新登录');
+    }
     try {
-      final resp = await _dio.get(
-        '${baseUrl}kbcx/xskbcx_cxXskbcxIndex.html?gnmkdm=N2151&layout=default',
-        options: Options(headers: {
-          'User-Agent': _ua,
-          'Cookie': cookie,
-        }),
-      );
-      if (resp.statusCode != 200) {
-        return ZhengfangSemesterOptions.fallback();
+      final decoded = jsonDecode(resp.text);
+      if (decoded is Map) {
+        return Map<String, dynamic>.from(decoded);
       }
-      final doc = html_parser.parse(resp.data?.toString() ?? '');
-      final xnmSelect = doc.getElementById('xnm');
-      final xqmSelect = doc.getElementById('xqm');
-      if (xnmSelect == null || xqmSelect == null) {
-        return ZhengfangSemesterOptions.fallback();
-      }
-
-      final Map<String, String> xnmMap = {};
-      String selectedXnm = '';
-      for (final opt in xnmSelect.querySelectorAll('option')) {
-        final val = opt.attributes['value']?.trim() ?? '';
-        final label = opt.text.trim();
-        if (val.isEmpty || label.isEmpty) continue;
-        xnmMap[label] = val;
-        if (opt.attributes.containsKey('selected')) {
-          selectedXnm = val;
-        }
-      }
-
-      final Map<String, String> xqmMap = {};
-      String selectedXqm = '';
-      for (final opt in xqmSelect.querySelectorAll('option')) {
-        final val = opt.attributes['value']?.trim() ?? '';
-        final label = opt.text.trim();
-        if (val.isEmpty || label.isEmpty) continue;
-        xqmMap[label] = val;
-        if (opt.attributes.containsKey('selected')) {
-          selectedXqm = val;
-        }
-      }
-
-      if (xnmMap.isEmpty || xqmMap.isEmpty) {
-        return ZhengfangSemesterOptions.fallback();
-      }
-      return ZhengfangSemesterOptions(
-        selectedXnm: selectedXnm.isNotEmpty ? selectedXnm : xnmMap.values.first,
-        selectedXqm: selectedXqm.isNotEmpty ? selectedXqm : xqmMap.values.first,
-        xnmOptions: xnmMap,
-        xqmOptions: xqmMap,
-      );
+      throw const FormatException('Not JSON object');
     } catch (_) {
-      return ZhengfangSemesterOptions.fallback();
+      final preview =
+          resp.text.length > 140 ? resp.text.substring(0, 140) : resp.text;
+      throw Exception('教务返回非 JSON (HTTP ${resp.statusCode}): $preview');
     }
   }
 
-  /// 拉取指定学年学期的个人课表
-  Future<({List<CourseItem> courses, String semesterLabel})> fetchSchedule({
-    required String baseUrl,
-    required String cookie,
-    required String xnm,
-    required String xqm,
-  }) async {
-    final origin = _originOf(baseUrl);
-    final resp = await _dio.post(
-      '${baseUrl}kbcx/xskbcx_cxXsgrkb.html?gnmkdm=N2151',
-      data: 'xnm=$xnm&xqm=$xqm&kzlx=ck&xsdm=&kclbdm=',
-      options: Options(
-        contentType: 'application/x-www-form-urlencoded; charset=UTF-8',
-        headers: {
-          'User-Agent': _ua,
-          'Origin': origin,
-          'Referer':
-              '${baseUrl}kbcx/xskbcx_cxXskbcxIndex.html?gnmkdm=N2151&layout=default',
-          'X-Requested-With': 'XMLHttpRequest',
-          'Cookie': cookie,
-        },
-      ),
+  /// 1. 课表查询
+  Future<ZhengfangScheduleResult> fetchSchedule(String xnm, String xqm) async {
+    final json = await _postJson(
+      'kbcx/xskbcx_cxXsgrkb.html?gnmkdm=N2151',
+      'kbcx/xskbcx_cxXskbcxIndex.html?gnmkdm=N2151&layout=default',
+      {
+        'xnm': xnm,
+        'xqm': xqm,
+        'kzlx': 'ck',
+        'xsdm': '',
+        'kclbdm': '',
+      },
     );
-    if (resp.statusCode == 901 || resp.statusCode == 302) {
-      throw Exception('教务登录已过期，请重新登录');
-    }
-    if (resp.statusCode != 200) {
-      throw Exception('获取课表失败 (HTTP ${resp.statusCode})');
-    }
-    final dynamic data =
-        resp.data is Map ? resp.data : jsonDecode(resp.data.toString());
-    return parseKbListPayload(data, fallbackXnm: xnm, fallbackXqm: xqm);
-  }
-
-  /// 通用正方 `xskbcx_cxXsgrkb.html` JSON 课表解析器（直连模式与网页抓取模式共用）
-  static ({List<CourseItem> courses, String semesterLabel}) parseKbListPayload(
-    dynamic payload, {
-    String fallbackXnm = '',
-    String fallbackXqm = '',
-  }) {
-    if (payload is! Map) {
-      throw Exception('返回的课表数据不是有效的 JSON 对象');
-    }
-    final map = Map<String, dynamic>.from(payload);
-    final rawList = map['kbList'];
-    if (rawList is! List || rawList.isEmpty) {
-      throw Exception('当前所选学年学期课表为空（请确认学年/学期是否选对）');
-    }
-
-    final xsxx = map['xsxx'] is Map
-        ? Map<String, dynamic>.from(map['xsxx'] as Map)
+    final rawKb = json['kbList'] is List ? json['kbList'] as List : const [];
+    final xsxx = json['xsxx'] is Map
+        ? Map<String, dynamic>.from(json['xsxx'] as Map)
         : <String, dynamic>{};
     final xnmc = (xsxx['XNMC'] ?? '').toString();
     final xqmmc = (xsxx['XQMMC'] ?? '').toString();
-    final semesterLabel = (xnmc.isNotEmpty && xqmmc.isNotEmpty)
-        ? '$xnmc 第$xqmmc学期'
-        : (fallbackXnm.isNotEmpty
-            ? '$fallbackXnm 学年 (${fallbackXqm == '12' ? '第2学期' : '第1学期'})'
-            : '当前学期');
+    final semesterLabel =
+        xnmc.isNotEmpty && xqmmc.isNotEmpty ? '$xnmc 第$xqmmc学期' : '';
 
-    final Map<String, int> colorByCourseName = {};
-    final List<CourseItem> courses = [];
-
-    for (int i = 0; i < rawList.length; i++) {
-      final item = rawList[i];
-      if (item is! Map) continue;
-      final e = Map<String, dynamic>.from(item);
-
+    final courses = <CourseItem>[];
+    for (var i = 0; i < rawKb.length; i++) {
+      if (rawKb[i] is! Map) continue;
+      final e = Map<String, dynamic>.from(rawKb[i] as Map);
       final name = (e['kcmc'] ?? '').toString().trim();
       if (name.isEmpty) continue;
-      final teacher = (e['xm'] ?? '').toString().trim();
-      final location = (e['cdmc'] ?? e['xqmc'] ?? '').toString().trim();
-      final weekday = int.tryParse((e['xqj'] ?? '').toString().trim()) ?? 1;
-      final jcRaw = (e['jc'] ?? e['jcs'] ?? '').toString().trim();
-      final zcdRaw = (e['zcd'] ?? '').toString().trim();
-
-      final sectionRange = parseSectionRange(jcRaw);
-      final weeks = parseWeeks(zcdRaw);
-
-      final colorIndex = colorByCourseName.putIfAbsent(
-        name,
-        () => colorByCourseName.length % kCoursePaletteColors.length,
+      final jcRaw = (e['jc'] ?? e['jcs'] ?? '').toString();
+      final sec = parseSectionRange(jcRaw);
+      final weeksRaw = (e['zcd'] ?? '').toString();
+      courses.add(
+        CourseItem(
+          id: 'zf_$i',
+          name: name,
+          teacher: (e['xm'] ?? '').toString().trim(),
+          location: (e['cdmc'] ?? e['xqmc'] ?? '').toString().trim(),
+          weekday: (int.tryParse((e['xqj'] ?? 1).toString()) ?? 1).clamp(1, 7),
+          startSection: sec.start,
+          endSection: sec.end,
+          weeks: parseWeeks(weeksRaw),
+          weeksRaw: weeksRaw,
+          jcRaw: jcRaw,
+        ),
       );
-
-      courses.add(CourseItem(
-        id: 'zf_${i}_${weekday}_${sectionRange.start}_${name.hashCode}',
-        name: name,
-        teacher: teacher,
-        location: location,
-        weekday: weekday.clamp(1, 7),
-        startSection: sectionRange.start,
-        endSection: sectionRange.end,
-        weeks: weeks,
-        colorIndex: colorIndex,
-      ));
     }
 
-    if (courses.isEmpty) {
-      throw Exception('未能从课表数据中解析出有效课程');
-    }
-    return (courses: courses, semesterLabel: semesterLabel);
+    final xm = (xsxx['XM'] ?? '').toString().trim();
+    if (xm.isNotEmpty) studentName = xm;
+    return ZhengfangScheduleResult(
+      studentName: xm,
+      studentId: (xsxx['XH'] ?? '').toString().trim(),
+      semesterLabel: semesterLabel,
+      courses: courses,
+    );
   }
 
-  /// 解析节次字符串，如 "1-2节"、"3-4"、"9-11节"、"5节" -> (start, end)
-  static ({int start, int end}) parseSectionRange(String raw) {
-    final nums = RegExp(r'\d+')
-        .allMatches(raw)
-        .map((m) => int.tryParse(m.group(0)!))
-        .whereType<int>()
-        .toList();
-    if (nums.isEmpty) return (start: 1, end: 2);
-    final start = nums.first.clamp(1, 12);
-    final end = (nums.length >= 2 ? nums.last : start).clamp(start, 12);
-    return (start: start, end: end);
+  /// 2. 成绩与 GPA 统计（xnm/xqm 为空字符串时查询全部历史成绩）
+  Future<ZhengfangGradesResult> fetchGrades({
+    String xnm = '',
+    String xqm = '',
+  }) async {
+    final json = await _postJson(
+      'cjcx/cjcx_cxXsgrcj.html?doType=query&gnmkdm=N305005',
+      'cjcx/cjcx_cxDgXscj.html?gnmkdm=N305005&layout=default',
+      {
+        'xnm': xnm,
+        'xqm': xqm,
+        '_search': 'false',
+        'nd': DateTime.now().millisecondsSinceEpoch.toString(),
+        'queryModel.showCount': '200',
+        'queryModel.currentPage': '1',
+        'queryModel.sortName': '',
+        'queryModel.sortOrder': 'asc',
+        'time': '0',
+      },
+    );
+    final rawItems = json['items'] is List ? json['items'] as List : const [];
+    var totalCredit = 0.0;
+    var gpaCreditSum = 0.0;
+    var weightedGpaSum = 0.0;
+    var failedCount = 0;
+
+    final grades = <GradeItem>[];
+    for (final raw in rawItems) {
+      if (raw is! Map) continue;
+      final it = Map<String, dynamic>.from(raw);
+      final credit = double.tryParse((it['xf'] ?? '').toString()) ?? 0.0;
+      final gpaStr = (it['jd'] ?? '').toString().trim();
+      final gpaVal = gpaStr.isNotEmpty ? double.tryParse(gpaStr) : null;
+      final score = (it['cj'] ?? it['bfzcj'] ?? '').toString().trim();
+      final scoreNum = double.tryParse(score);
+      final isFailed = (scoreNum != null && scoreNum < 60) ||
+          score.contains('不及格') ||
+          score.contains('缺考') ||
+          (gpaVal != null && gpaVal == 0 && credit > 0);
+      if (isFailed) failedCount++;
+      totalCredit += credit;
+      if (gpaVal != null && credit > 0) {
+        gpaCreditSum += credit;
+        weightedGpaSum += gpaVal * credit;
+      }
+
+      final xnmmc = (it['xnmmc'] ?? it['xnm'] ?? '').toString();
+      final xqmmc = (it['xqmmc'] ?? '').toString();
+      grades.add(
+        GradeItem(
+          courseName: (it['kcmc'] ?? '').toString().trim(),
+          credit: (it['xf'] ?? '').toString(),
+          score: score,
+          gpa: gpaStr,
+          courseType: (it['kcxzmc'] ?? it['kclbmc'] ?? '').toString().trim(),
+          examNature: (it['ksxz'] ?? '').toString().trim(),
+          term: '$xnmmc 第$xqmmc学期'.trim(),
+          teacher: (it['jsxname'] ?? it['jsxm'] ?? '').toString().trim(),
+          college: (it['kkbmmc'] ?? it['jgmc'] ?? '').toString().trim(),
+          isFailed: isFailed,
+        ),
+      );
+    }
+
+    final avgGpa = gpaCreditSum > 0
+        ? (weightedGpaSum / gpaCreditSum).toStringAsFixed(3)
+        : '—';
+    return ZhengfangGradesResult(
+      summary: GradeSummary(
+        count: grades.length,
+        totalCredit: double.parse(totalCredit.toStringAsFixed(1)),
+        avgGpa: avgGpa,
+        failedCount: failedCount,
+      ),
+      grades: grades,
+    );
   }
 
-  /// 解析周次字符串，如 "1-16周"、"1-15周(单)"、"2-16周(双)"、"1-5周,8-12周(双),14周"
-  static List<int> parseWeeks(String raw) {
-    if (raw.trim().isEmpty) {
-      return List<int>.generate(16, (i) => i + 1);
+  /// 3. 考试安排与开考倒计时
+  Future<List<ExamItem>> fetchExams({String xnm = '', String xqm = ''}) async {
+    final json = await _postJson(
+      'kwgl/kscx_cxXsksxxIndex.html?doType=query&gnmkdm=N358105',
+      'kwgl/kscx_cxXsksxxIndex.html?gnmkdm=N358105&layout=default',
+      {
+        'xnm': xnm,
+        'xqm': xqm,
+        'ksmcdmb_id': '',
+        'kch': '',
+        'kc': '',
+        'ksrq': '',
+        'kkbm_id': '',
+        '_search': 'false',
+        'nd': DateTime.now().millisecondsSinceEpoch.toString(),
+        'queryModel.showCount': '100',
+        'queryModel.currentPage': '1',
+        'queryModel.sortName': '',
+        'queryModel.sortOrder': 'asc',
+        'time': '0',
+      },
+    );
+    final rawItems = json['items'] is List ? json['items'] as List : const [];
+    final now = DateTime.now();
+    final exams = <ExamItem>[];
+    for (final raw in rawItems) {
+      if (raw is! Map) continue;
+      final it = Map<String, dynamic>.from(raw);
+      final timeStr = (it['kssj'] ?? '').toString().trim();
+      int? daysLeft;
+      final dm = RegExp(r'(\d{4})-(\d{2})-(\d{2})').firstMatch(timeStr);
+      if (dm != null) {
+        final dt = DateTime(
+          int.parse(dm.group(1)!),
+          int.parse(dm.group(2)!),
+          int.parse(dm.group(3)!),
+        );
+        daysLeft = (dt.difference(DateTime(now.year, now.month, now.day)).inDays);
+      }
+      exams.add(
+        ExamItem(
+          courseName: (it['kcmc'] ?? '').toString().trim(),
+          time: timeStr,
+          room: (it['cdmc'] ?? '').toString().trim(),
+          seat: (it['zwh'] ?? '').toString().trim(),
+          campus: (it['xqmc'] ?? it['cdxqmc'] ?? '').toString().trim(),
+          examName: (it['ksmc'] ?? '').toString().trim(),
+          credit: (it['xf'] ?? '').toString().trim(),
+          daysLeft: daysLeft,
+        ),
+      );
     }
-    final cleaned = raw.replaceAll(RegExp(r'周|\s'), '');
-    final Set<int> result = {};
-    for (final part in cleaned.split(',')) {
-      if (part.isEmpty) continue;
-      final isOdd = part.contains('单');
-      final isEven = part.contains('双');
-      final rangeMatch = RegExp(r'(\d+)-(\d+)').firstMatch(part);
-      if (rangeMatch != null) {
-        final s = int.tryParse(rangeMatch.group(1)!) ?? 1;
-        final e = int.tryParse(rangeMatch.group(2)!) ?? s;
-        for (int w = s; w <= e && w <= 30; w++) {
-          if (w < 1) continue;
-          if (isOdd && !w.isOdd) continue;
-          if (isEven && !w.isEven) continue;
-          result.add(w);
-        }
-      } else {
-        final single = RegExp(r'\d+').firstMatch(part);
-        final v = single != null ? int.tryParse(single.group(0)!) : null;
-        if (v != null && v >= 1 && v <= 30) {
-          result.add(v);
+    return exams;
+  }
+
+  /// 4. 空闲教室筛选项
+  Future<FreeClassroomOptions> fetchFreeClassroomOptions() async {
+    final resp = await client.request(
+      jar,
+      '${baseUrl}cdjy/cdjy_cxKxcdlb.html?gnmkdm=N2155&layout=default',
+    );
+    if (resp.finalUrl.contains('login_slogin')) {
+      loggedIn = false;
+      throw Exception('正方会话已过期，请重新登录');
+    }
+    final campuses = parseSelectFromHtml(resp.text, 'xqh_id');
+    final buildings = parseSelectFromHtml(resp.text, 'lh');
+    return FreeClassroomOptions(
+      campuses: campuses.options,
+      buildings: buildings.options,
+      selectedCampus: campuses.selected,
+      selectedBuilding: buildings.selected,
+    );
+  }
+
+  /// 5. 空闲教室查询（周次/节次位掩码）
+  Future<List<FreeClassroomItem>> fetchFreeClassrooms({
+    required String xnm,
+    required String xqm,
+    String xqhId = '',
+    String lh = '',
+    int week = 1,
+    int weekday = 1,
+    int startSec = 1,
+    int endSec = 2,
+  }) async {
+    final w = week.clamp(1, 25);
+    final wd = weekday.clamp(1, 7);
+    final s1 = startSec.clamp(1, 12);
+    final s2 = endSec.clamp(s1, 12);
+    final zcdMask = 1 << (w - 1);
+    var jcdMask = 0;
+    for (var s = s1; s <= s2; s++) {
+      jcdMask |= 1 << (s - 1);
+    }
+
+    final json = await _postJson(
+      'cdjy/cdjy_cxKxcdlb.html?doType=query&gnmkdm=N2155',
+      'cdjy/cdjy_cxKxcdlb.html?gnmkdm=N2155&layout=default',
+      {
+        'fwzt': 'cx',
+        'xqh_id': xqhId,
+        'xnm': xnm,
+        'xqm': xqm,
+        'cdlb_id': '',
+        'cdejlb_id': '',
+        'qszws': '',
+        'jszws': '',
+        'cdmc': '',
+        'lh': lh,
+        'jyfs': '0',
+        'cdjylx': '',
+        'sfbhkc': '',
+        'zcd': zcdMask.toString(),
+        'xqj': wd.toString(),
+        'jcd': jcdMask.toString(),
+        '_search': 'false',
+        'nd': DateTime.now().millisecondsSinceEpoch.toString(),
+        'queryModel.showCount': '60',
+        'queryModel.currentPage': '1',
+        'queryModel.sortName': 'cdbh',
+        'queryModel.sortOrder': 'asc',
+        'time': '0',
+      },
+    );
+    final items = json['items'] is List ? json['items'] as List : const [];
+    final rooms = <FreeClassroomItem>[];
+    for (final raw in items) {
+      if (raw is! Map) continue;
+      final it = Map<String, dynamic>.from(raw);
+      rooms.add(
+        FreeClassroomItem(
+          name: (it['cdmc'] ?? it['cdbh'] ?? '').toString().trim(),
+          seats: (it['zws'] ?? '').toString().trim(),
+          type: (it['cdlbmc'] ?? '').toString().trim(),
+          building: (it['jxlmc'] ?? '').toString().trim(),
+          campus: (it['xqmc'] ?? '').toString().trim(),
+        ),
+      );
+    }
+    return rooms;
+  }
+
+  /// 6. 个人学籍与教务公告
+  Future<({StudentProfile profile, List<AcademicNewsItem> news})>
+      fetchProfileAndNews() async {
+    var profile = StudentProfile(name: studentName);
+    final news = <AcademicNewsItem>[];
+
+    try {
+      final pResp = await client.request(
+        jar,
+        '${baseUrl}xsxxxggl/xsgrxxwh_cxXsgrxx.html?gnmkdm=N100801&layout=default',
+      );
+      final html = pResp.text;
+      String pick(String label) {
+        final m = RegExp(
+          '$label[：:]*</label>[\\s\\S]{0,160}?<p[^>]*>([\\s\\S]*?)</p>',
+          caseSensitive: false,
+        ).firstMatch(html);
+        return m == null
+            ? ''
+            : (m.group(1) ?? '').replaceAll(RegExp(r'<[^>]+>'), '').trim();
+      }
+
+      profile = StudentProfile(
+        name: pick('姓名').isNotEmpty ? pick('姓名') : studentName,
+        studentId: pick('学号'),
+        college: pick('学院名称').isNotEmpty ? pick('学院名称') : pick('院系'),
+        major: pick('专业名称').isNotEmpty ? pick('专业名称') : pick('专业'),
+        className: pick('班级名称').isNotEmpty ? pick('班级名称') : pick('班级'),
+        grade: pick('年级'),
+      );
+    } catch (_) {}
+
+    try {
+      final nResp = await client.request(
+        jar,
+        '${baseUrl}xtgl/index_cxNews.html?localeKey=zh_CN&gnmkdm=index',
+        headers: {'X-Requested-With': 'XMLHttpRequest'},
+      );
+      for (final m in RegExp(
+        r'<a[^>]*>([\s\S]*?)</a>[\s\S]{0,120}?(\d{4}-\d{2}-\d{2})',
+        caseSensitive: false,
+      ).allMatches(nResp.text)) {
+        final title = (m.group(1) ?? '')
+            .replaceAll(RegExp(r'<[^>]+>'), '')
+            .replaceAll(RegExp(r'\s+'), ' ')
+            .trim();
+        if (title.length > 2) {
+          news.add(AcademicNewsItem(title: title, date: m.group(2) ?? ''));
         }
       }
-    }
-    if (result.isEmpty) {
-      return List<int>.generate(16, (i) => i + 1);
-    }
-    final sorted = result.toList()..sort();
-    return sorted;
+    } catch (_) {}
+
+    return (profile: profile, news: news);
   }
 }

@@ -1,80 +1,109 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
-import 'package:qingzhou_campus/pages/root_shell_page.dart';
-import 'package:qingzhou_campus/providers/app_state_provider.dart';
-import 'package:qingzhou_campus/providers/chaoxing_provider.dart';
-import 'package:qingzhou_campus/providers/parcel_provider.dart';
-import 'package:qingzhou_campus/providers/schedule_provider.dart';
+
+import 'pages/academic_page.dart';
+import 'pages/chaoxing_page.dart';
+import 'pages/parcel_page.dart';
+import 'pages/settings_page.dart';
+import 'state/app_store.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
+  final store = AppStore();
   try {
-    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-    SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      systemNavigationBarColor: Colors.transparent,
-    ));
-  } catch (_) {}
-
-  final appState = AppStateProvider();
-  final scheduleProvider = ScheduleProvider();
-  final chaoxingProvider = ChaoxingProvider();
-  final parcelProvider = ParcelProvider();
-
-  // 核心设置与课表在进入首屏前安全加载（任何异常内部兜底，绝不阻塞 runApp）
-  await Future.wait([
-    appState.init(),
-    scheduleProvider.init(),
-  ]);
-  // 学习通与快递态异步初始化，不拖慢冷启动
-  chaoxingProvider.init();
-  parcelProvider.init();
-
+    await store.init();
+  } catch (_) {
+    // 兜底确保必进 runApp，绝不冷启动白屏
+  }
   runApp(
-    MultiProvider(
-      providers: [
-        ChangeNotifierProvider.value(value: appState),
-        ChangeNotifierProvider.value(value: scheduleProvider),
-        ChangeNotifierProvider.value(value: chaoxingProvider),
-        ChangeNotifierProvider.value(value: parcelProvider),
-      ],
-      child: const CampusApp(),
+    ChangeNotifierProvider<AppStore>.value(
+      value: store,
+      child: const QingzhouCampusApp(),
     ),
   );
 }
 
-class CampusApp extends StatelessWidget {
-  const CampusApp({super.key});
+class QingzhouCampusApp extends StatelessWidget {
+  const QingzhouCampusApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final themeMode = context.watch<AppStateProvider>().themeMode;
-    const seed = Color(0xFF2563EB);
-
     return MaterialApp(
       title: '轻舟校园',
       debugShowCheckedModeBanner: false,
+      locale: const Locale('zh', 'CN'),
+      supportedLocales: const [Locale('zh', 'CN'), Locale('en', 'US')],
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      supportedLocales: const [Locale('zh', 'CN')],
-      themeMode: themeMode,
       theme: ThemeData(
-        colorSchemeSeed: seed,
-        brightness: Brightness.light,
         useMaterial3: true,
+        colorSchemeSeed: const Color(0xFF2563EB),
+        scaffoldBackgroundColor: const Color(0xFFF6F7FB),
+        cardTheme: CardTheme(
+          elevation: 0,
+          color: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: Colors.grey.withOpacity(0.16)),
+          ),
+        ),
       ),
-      darkTheme: ThemeData(
-        colorSchemeSeed: seed,
-        brightness: Brightness.dark,
-        useMaterial3: true,
+      home: const _HomeShell(),
+    );
+  }
+}
+
+class _HomeShell extends StatefulWidget {
+  const _HomeShell();
+
+  @override
+  State<_HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<_HomeShell> {
+  int _index = 0;
+
+  static const _pages = [
+    AcademicPage(),
+    ChaoxingPage(),
+    ParcelPage(),
+    SettingsPage(),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: IndexedStack(index: _index, children: _pages),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _index,
+        onDestinationSelected: (i) => setState(() => _index = i),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.school_outlined),
+            selectedIcon: Icon(Icons.school),
+            label: '教务',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.assignment_outlined),
+            selectedIcon: Icon(Icons.assignment),
+            label: '学习通',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.qr_code_2_outlined),
+            selectedIcon: Icon(Icons.qr_code_2),
+            label: '快递/码',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.settings_outlined),
+            selectedIcon: Icon(Icons.settings),
+            label: '设置',
+          ),
+        ],
       ),
-      home: const RootShellPage(),
     );
   }
 }

@@ -34,13 +34,20 @@ jobs:
           channel: stable
           flutter-version: '3.24.5'
 
+      - name: Bootstrap pristine Android & iOS native scaffolding
+        run: |
+          rm -rf /tmp/qz_native android ios
+          flutter create --org com.qingzhou --project-name qingzhou_campus --platforms=android,ios /tmp/qz_native
+          cp -r /tmp/qz_native/android /tmp/qz_native/ios .
+          python3 tool/setup_native.py
+
       - name: Install dependencies
         run: flutter pub get
 
       - name: Analyze code
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
-      - name: Run unit tests
+      - name: Run unit & widget tests
         run: flutter test
 
       - name: Setup Android signing key (optional)
@@ -86,6 +93,13 @@ jobs:
         with:
           channel: stable
           flutter-version: '3.24.5'
+
+      - name: Bootstrap pristine Android & iOS native scaffolding
+        run: |
+          rm -rf /tmp/qz_native android ios
+          flutter create --org com.qingzhou --project-name qingzhou_campus --platforms=android,ios /tmp/qz_native
+          cp -r /tmp/qz_native/android /tmp/qz_native/ios .
+          python3 tool/setup_native.py
 
       - name: Install dependencies
         run: flutter pub get
@@ -138,7 +152,7 @@ jobs:
             gh release create latest \
               dist/qingzhou-campus-android-arm64-v8a.apk \
               dist/qingzhou-campus-ios-unsigned.ipa \
-              --title "轻舟校园 Latest Build" \
-              --notes "自动构建产物（Android arm64-v8a APK + iOS 未签名 IPA）" \
+              --title "轻舟校园 v2.0 Latest Build" \
+              --notes "轻舟校园全新自建架构双端自动构建产物（Android arm64-v8a APK + iOS 未签名 IPA）" \
               --repo "${{ github.repository }}"
           fi

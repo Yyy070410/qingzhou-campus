@@ -1,7 +1,7 @@
 name: qingzhou_campus
-description: "轻舟校园 - 轻量跨端校园助手（正方教务课表 · 学习通作业与通知 · 京东/淘宝/拼多多快递与身份码）"
+description: "轻舟校园 - 轻量跨端校园助手（正方教务 5 合 1 · 超星学习通 · 淘宝/菜鸟/拼多多/京东快递与直出身份码）"
 publish_to: 'none'
-version: 1.0.0+1
+version: 2.0.0+2
 
 environment:
   sdk: '>=3.2.2 <4.0.0'
@@ -15,9 +15,9 @@ dependencies:
   intl: ^0.19.0
   provider: ^6.1.2
   dio: ^5.7.0
-  html: ^0.15.5
-  pointycastle: ^4.0.0
-  shared_preferences: ^2.3.5
+  crypto: ^3.0.5
+  pointycastle: ^3.9.1
+  shared_preferences: ^2.3.3
   flutter_secure_storage: ^9.2.4
   flutter_inappwebview: ^6.1.5
   url_launcher: ^6.3.1
@@ -25,7 +25,7 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^5.0.0
+  flutter_lints: ^4.0.0
 
 flutter:
   uses-material-design: true

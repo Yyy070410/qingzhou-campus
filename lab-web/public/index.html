@@ -1,0 +1,978 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>轻舟校园 · 全功能协议实测网站</title>
+<style>
+  :root {
+    --bg: #f6f8fb;
+    --card: #ffffff;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --primary: #2563eb;
+    --primary-soft: #eff6ff;
+    --ok: #059669;
+    --ok-soft: #ecfdf5;
+    --warn: #d97706;
+    --warn-soft: #fffbeb;
+    --err: #dc2626;
+    --err-soft: #fef2f2;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.5;
+  }
+  header {
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  header h1 { margin: 0; font-size: 18px; }
+  header .sub { font-size: 12px; color: var(--muted); }
+  .tabs, .sub-tabs {
+    display: flex;
+    gap: 6px;
+    background: var(--bg);
+    padding: 4px;
+    border-radius: 10px;
+    flex-wrap: wrap;
+  }
+  .tab-btn, .sub-tab-btn {
+    border: 0;
+    background: transparent;
+    padding: 7px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted);
+  }
+  .tab-btn.active, .sub-tab-btn.active {
+    background: var(--card);
+    color: var(--primary);
+    box-shadow: 0 1px 3px rgba(0,0,0,.08);
+  }
+  main { max-width: 1160px; margin: 18px auto; padding: 0 16px 56px; }
+  .panel, .sub-panel { display: none; }
+  .panel.active, .sub-panel.active { display: block; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+    margin-bottom: 16px;
+  }
+  .card h2 {
+    margin: 0 0 10px;
+    font-size: 15px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 4px; }
+  input, select, textarea {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 13px;
+    font-family: inherit;
+    background: #fff;
+  }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .row > * { flex: 1; min-width: 110px; }
+  button.btn {
+    border: 0;
+    background: var(--primary);
+    color: #fff;
+    padding: 8px 15px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    flex: 0 0 auto;
+  }
+  button.btn:disabled { opacity: .55; cursor: not-allowed; }
+  button.btn.secondary { background: var(--primary-soft); color: var(--primary); }
+  button.btn.outline { background: #fff; color: var(--ink); border: 1px solid var(--border); }
+  .status {
+    margin-top: 10px;
+    padding: 9px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    display: none;
+  }
+  .status.show { display: block; }
+  .status.ok { background: var(--ok-soft); color: var(--ok); }
+  .status.err { background: var(--err-soft); color: var(--err); }
+  .status.info { background: var(--primary-soft); color: var(--primary); }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .badge.ok { background: var(--ok-soft); color: var(--ok); }
+  .badge.warn { background: var(--warn-soft); color: var(--warn); }
+  .badge.err { background: var(--err-soft); color: var(--err); }
+  .badge.muted { background: #f1f5f9; color: var(--muted); }
+  .stat-box {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    text-align: center;
+  }
+  .stat-box .val { font-size: 22px; font-weight: 700; color: var(--primary); }
+  .stat-box .lbl { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .timetable, .data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  .timetable { table-layout: fixed; }
+  .timetable th, .timetable td, .data-table th, .data-table td {
+    border: 1px solid var(--border);
+    padding: 6px;
+    vertical-align: top;
+  }
+  .timetable th, .data-table th { background: #f8fafc; text-align: left; }
+  .timetable th { text-align: center; }
+  .timetable td { height: 46px; }
+  .timetable .sec-col { width: 38px; text-align: center; color: var(--muted); background: #f8fafc; }
+  .course-pill {
+    border-radius: 6px;
+    padding: 5px 6px;
+    color: #fff;
+    font-size: 11px;
+    line-height: 1.3;
+    margin-bottom: 3px;
+  }
+  .list-item {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 8px;
+  }
+  .list-item .title { font-weight: 600; font-size: 14px; }
+  .list-item .meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  pre.log {
+    background: #0f172a;
+    color: #e2e8f0;
+    padding: 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    overflow: auto;
+    max-height: 220px;
+    margin-top: 10px;
+  }
+  .qr-box {
+    text-align: center;
+    padding: 12px;
+    border: 1px dashed var(--border);
+    border-radius: 10px;
+    margin-top: 10px;
+  }
+  .qr-box img { max-width: 180px; border-radius: 8px; border: 1px solid var(--border); }
+  /* 身份码直出高亮卡片 */
+  .id-code-card {
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    padding: 14px;
+    margin-top: 10px;
+    text-align: center;
+    cursor: pointer;
+    transition: box-shadow .15s;
+  }
+  .id-code-card:hover { box-shadow: 0 4px 12px rgba(37,99,235,.12); }
+  .id-code-text {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    margin-top: 6px;
+    word-break: break-all;
+  }
+  .pickup-code-big { font-size: 19px; font-weight: 700; color: var(--primary); letter-spacing: 1px; }
+  .fullscreen-modal {
+    position: fixed;
+    inset: 0;
+    background: #ffffff;
+    z-index: 9999;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  .fullscreen-modal.show { display: flex; }
+  .fullscreen-modal svg { max-width: 92vw !important; width: 520px !important; }
+  .link-card { border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+  .link-card a { display: inline-block; margin: 4px 8px 0 0; font-size: 12px; color: var(--primary); text-decoration: none; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>轻舟校园 · 全功能协议实测网站</h1>
+    <div class="sub">正方教务 5 合一（课表/成绩/考试/空教室/公告） · 学习通作业与通知 · 三平台免跳转身份码直出</div>
+  </div>
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('zf', this)">1. 正方教务全功能</button>
+    <button class="tab-btn" onclick="switchTab('cx', this)">2. 学习通作业/通知</button>
+    <button class="tab-btn" onclick="switchTab('parcel', this)">3. 免跳转身份码 & 快递</button>
+  </div>
+</header>
+
+<main>
+  <!-- ==================== TAB 1: 正方教务全功能 ==================== -->
+  <section id="tab-zf" class="panel active">
+    <div class="card">
+      <h2>
+        <span>正方教务登录（默认许昌学院）</span>
+        <span id="zf-login-badge" class="badge muted">未登录</span>
+      </h2>
+      <div class="row">
+        <div style="flex:2;">
+          <label>教务网址</label>
+          <input id="zf-url" value="https://jwglxt.xcu.edu.cn/jwglxt/" />
+        </div>
+        <div>
+          <label>学号</label>
+          <input id="zf-user" placeholder="输入学号" autocomplete="username" />
+        </div>
+        <div>
+          <label>教务密码</label>
+          <input id="zf-pwd" type="password" placeholder="输入密码" autocomplete="current-password" />
+        </div>
+      </div>
+      <div id="zf-captcha-wrap" style="display:none; margin-top:8px;">
+        <div class="row">
+          <input id="zf-yzm" placeholder="输入右侧图形验证码" style="max-width:220px;" />
+          <img id="zf-captcha-img" style="height:38px; cursor:pointer; border-radius:6px; flex:0 0 auto;" onclick="refreshZfCaptcha()" />
+        </div>
+      </div>
+      <div class="row" style="margin-top:12px;">
+        <button class="btn" id="zf-login-btn" onclick="zfLogin()">登录教务系统</button>
+        <div id="zf-sem-inline" style="display:none; flex:2;" class="row">
+          <select id="zf-xnm"></select>
+          <select id="zf-xqm"></select>
+        </div>
+      </div>
+      <div id="zf-status" class="status"></div>
+    </div>
+
+    <!-- 教务功能切换区 -->
+    <div class="card" id="zf-workspace" style="display:none;">
+      <div class="sub-tabs" style="margin-bottom:14px;">
+        <button class="sub-tab-btn active" onclick="switchZfSub('schedule', this)">周课表</button>
+        <button class="sub-tab-btn" onclick="switchZfSub('grades', this)">成绩与 GPA</button>
+        <button class="sub-tab-btn" onclick="switchZfSub('exams', this)">考试安排</button>
+        <button class="sub-tab-btn" onclick="switchZfSub('rooms', this)">空闲教室</button>
+        <button class="sub-tab-btn" onclick="switchZfSub('profile', this)">学籍与公告</button>
+      </div>
+
+      <!-- 1.1 周课表 -->
+      <div id="zf-sub-schedule" class="sub-panel active">
+        <div class="row" style="margin-bottom:10px;">
+          <button class="btn" onclick="zfLoadSchedule()">刷新当前学期课表</button>
+          <select id="zf-week" style="max-width:140px;" onchange="renderTimetable()"></select>
+          <span id="zf-table-badge" class="badge ok" style="flex:0 0 auto;"></span>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="timetable" id="zf-timetable"></table>
+        </div>
+      </div>
+
+      <!-- 1.2 成绩与 GPA -->
+      <div id="zf-sub-grades" class="sub-panel">
+        <div class="row" style="margin-bottom:12px;">
+          <button class="btn" onclick="zfLoadGrades(false)">查所选学期成绩</button>
+          <button class="btn secondary" onclick="zfLoadGrades(true)">查全部历史成绩 & 总 GPA</button>
+        </div>
+        <div id="zf-grade-summary" class="grid-4" style="margin-bottom:12px;"></div>
+        <div style="overflow-x:auto;">
+          <table class="data-table" id="zf-grade-table"></table>
+        </div>
+      </div>
+
+      <!-- 1.3 考试安排 -->
+      <div id="zf-sub-exams" class="sub-panel">
+        <div class="row" style="margin-bottom:12px;">
+          <button class="btn" onclick="zfLoadExams(false)">查所选学期考试</button>
+          <button class="btn secondary" onclick="zfLoadExams(true)">查全部考试记录</button>
+        </div>
+        <div id="zf-exam-list"></div>
+      </div>
+
+      <!-- 1.4 空闲教室 -->
+      <div id="zf-sub-rooms" class="sub-panel">
+        <div class="row" style="margin-bottom:10px;">
+          <div>
+            <label>校区</label>
+            <select id="rc-campus"></select>
+          </div>
+          <div>
+            <label>教学楼</label>
+            <select id="rc-building"></select>
+          </div>
+          <div>
+            <label>周次</label>
+            <select id="rc-week"></select>
+          </div>
+          <div>
+            <label>星期</label>
+            <select id="rc-weekday">
+              <option value="1">周一</option><option value="2">周二</option>
+              <option value="3">周三</option><option value="4">周四</option>
+              <option value="5">周五</option><option value="6">周六</option>
+              <option value="7">周日</option>
+            </select>
+          </div>
+          <div>
+            <label>开始节</label>
+            <select id="rc-start"></select>
+          </div>
+          <div>
+            <label>结束节</label>
+            <select id="rc-end"></select>
+          </div>
+        </div>
+        <div class="row" style="margin-bottom:12px;">
+          <button class="btn" onclick="zfQueryRooms()">查询空闲教室</button>
+          <span id="rc-count" class="badge muted" style="flex:0 0 auto;">未查询</span>
+        </div>
+        <div id="rc-list" class="grid-3"></div>
+      </div>
+
+      <!-- 1.5 学籍与教务公告 -->
+      <div id="zf-sub-profile" class="sub-panel">
+        <button class="btn" onclick="zfLoadProfileNews()" style="margin-bottom:12px;">刷新学籍与公告</button>
+        <div class="grid-2">
+          <div class="list-item">
+            <div class="title">个人学籍信息</div>
+            <div id="zf-profile-box" class="meta" style="margin-top:8px; line-height:1.9;">点击刷新读取</div>
+          </div>
+          <div class="list-item">
+            <div class="title">教务系统公告</div>
+            <div id="zf-news-box" style="margin-top:8px;">点击刷新读取</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <details class="card">
+      <summary style="cursor:pointer; font-size:12px; color:var(--muted);">查看正方接口诊断日志</summary>
+      <pre class="log" id="zf-log">等待操作...</pre>
+    </details>
+  </section>
+
+  <!-- ==================== TAB 2: 超星学习通 ==================== -->
+  <section id="tab-cx" class="panel">
+    <div class="grid-2">
+      <div class="card">
+        <h2>方式 A：学习通 App 扫码登录（推荐）</h2>
+        <div style="font-size:13px; color:var(--muted);">手机「学习通 App」扫一扫即登，不触发滑块验证码。</div>
+        <div class="row" style="margin-top:10px;">
+          <button class="btn" onclick="cxInitQr()">生成登录二维码</button>
+        </div>
+        <div class="qr-box" id="cx-qr-box" style="display:none;">
+          <img id="cx-qr-img" alt="学习通登录二维码" />
+          <div id="cx-qr-tip" style="margin-top:8px; font-size:13px; color:var(--primary);">等待扫码...</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>方式 B：手机号 + 密码直连</h2>
+        <label>手机号</label>
+        <input id="cx-phone" placeholder="学习通手机号" />
+        <label>密码</label>
+        <input id="cx-pwd" type="password" placeholder="学习通密码" />
+        <div class="row" style="margin-top:12px;">
+          <button class="btn" onclick="cxPasswordLogin()">登录学习通</button>
+        </div>
+        <div id="cx-status" class="status"></div>
+        <div id="cx-actions" style="display:none; margin-top:12px; border-top:1px solid var(--border); padding-top:12px;">
+          <div class="row">
+            <button class="btn" onclick="cxLoadHomework()">拉取全科作业 DDL</button>
+            <button class="btn secondary" onclick="cxLoadNotices()">拉取通知中心</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>作业截止看板 <span id="cx-hw-count" class="badge muted">未加载</span></h2>
+        <div id="cx-hw-list" style="font-size:13px; color:var(--muted);">登录后点击「拉取全科作业 DDL」</div>
+      </div>
+      <div class="card">
+        <h2>通知中心 <span id="cx-notice-count" class="badge muted">未加载</span></h2>
+        <div id="cx-notice-list" style="font-size:13px; color:var(--muted);">登录后点击「拉取通知中心」</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 3: 免跳转身份码 & 各平台快递 ==================== -->
+  <section id="tab-parcel" class="panel">
+    <div class="card">
+      <h2>
+        <span>免跳转「身份码直出」实验说明</span>
+        <span class="badge ok">登录一次 · 本页直接画高清条形码</span>
+      </h2>
+      <div style="font-size:13px; color:var(--muted);">
+        登录态 Cookie 会自动保存在你本机浏览器 <code>localStorage</code>，下次打开点一下「刷新身份码」即可直接在本页渲染<b>可给驿站扫码枪直接扫描的高清 CODE128 条形码</b>（点击条形码可全屏白底放大），<b>不再跳转到购物 App</b>！<br>
+        （注：正式做到 Flutter App 里时，内置 WebView 登录后会自动提取 Cookie，不需要手动复制。）
+      </div>
+      <div class="grid-3" id="parcel-links" style="margin-top:10px;"></div>
+    </div>
+
+    <div class="grid-3">
+      <!-- 淘宝 / 菜鸟 -->
+      <div class="card">
+        <h2>淘宝 / 菜鸟身份码 & 包裹</h2>
+        <label>淘宝 Cookie（登录后 F12 复制一次，自动本地记住）</label>
+        <textarea id="tb-cookie" rows="2" placeholder="cookie2=...; _tb_token_=...; unb=..."></textarea>
+        <div class="row" style="margin-top:8px;">
+          <button class="btn" onclick="testTaobao()">直接生成身份码 & 拉包裹</button>
+        </div>
+        <div id="tb-status" class="status"></div>
+        <div id="tb-codes"></div>
+        <div id="tb-result" style="margin-top:10px;"></div>
+      </div>
+
+      <!-- 拼多多 -->
+      <div class="card">
+        <h2>拼多多身份码 & 驿站包裹</h2>
+        <label>拼多多 Cookie 或 PDDAccessToken（从 m.pinduoduo.net 登录获取）</label>
+        <textarea id="pdd-cookie" rows="2" placeholder="PDDAccessToken=... 或完整 Cookie"></textarea>
+        <div class="row" style="margin-top:8px;">
+          <button class="btn" onclick="testPdd()">直接生成身份码 & 拉包裹</button>
+        </div>
+        <div id="pdd-status" class="status"></div>
+        <div id="pdd-codes"></div>
+        <div id="pdd-result" style="margin-top:10px;"></div>
+      </div>
+
+      <!-- 京东 -->
+      <div class="card">
+        <h2>京东身份码直出测试</h2>
+        <label>京东 Cookie（需含 pt_key 与 pt_pin）</label>
+        <textarea id="jd-cookie" rows="2" placeholder="pt_key=...; pt_pin=..."></textarea>
+        <div class="row" style="margin-top:8px;">
+          <button class="btn" onclick="testJd()">直接拉取京东身份码</button>
+        </div>
+        <div id="jd-status" class="status"></div>
+        <div id="jd-codes"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>通用快递短信取件码解析测试</h2>
+      <div class="row">
+        <textarea id="sms-input" rows="2" style="flex:3;" placeholder="粘贴任意快递短信，如：【菜鸟驿站】您的包裹已到达许昌学院南区菜鸟驿站，请凭取件码12-3-4567领取。"></textarea>
+        <button class="btn secondary" onclick="testSms()">识别取件码</button>
+      </div>
+      <div id="sms-result" class="status"></div>
+    </div>
+  </section>
+</main>
+
+<!-- 全屏白底亮码弹窗（方便扫码枪直接扫） -->
+<div id="barcode-modal" class="fullscreen-modal" onclick="closeFullscreenCode()">
+  <div id="modal-title" style="font-size:16px; font-weight:600; color:#0f172a; margin-bottom:16px;"></div>
+  <div id="modal-svg" style="width:100%; text-align:center;"></div>
+  <div id="modal-code" class="id-code-text" style="font-size:22px; margin-top:14px; color:#000;"></div>
+  <div style="margin-top:20px; font-size:13px; color:#64748b;">点击屏幕任意空白处关闭</div>
+</div>
+
+<script src="/code128.js"></script>
+<script>
+const COLORS = ['#2563eb','#059669','#d97706','#7c3aed','#db2777','#0891b2','#ea580c','#4f46e5'];
+let zfCourses = [];
+let cxPollTimer = null;
+let rcOptionsLoaded = false;
+
+function switchTab(id, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  btn.classList.add('active');
+}
+
+function switchZfSub(id, btn) {
+  document.querySelectorAll('.sub-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.sub-tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('zf-sub-' + id).classList.add('active');
+  btn.classList.add('active');
+  if (id === 'rooms' && !rcOptionsLoaded) zfLoadRoomOptions();
+  if (id === 'profile') zfLoadProfileNews();
+}
+
+function setStatus(id, type, msg) {
+  const el = document.getElementById(id);
+  el.className = 'status show ' + type;
+  el.textContent = msg;
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+async function api(path, body) {
+  const opts = body !== undefined
+    ? { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) }
+    : { method: 'GET' };
+  const r = await fetch(path, opts);
+  return r.json();
+}
+
+function openFullscreenCode(title, code) {
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-svg').innerHTML = renderCode128Svg(code, 120);
+  document.getElementById('modal-code').textContent = code;
+  document.getElementById('barcode-modal').classList.add('show');
+}
+function closeFullscreenCode() {
+  document.getElementById('barcode-modal').classList.remove('show');
+}
+
+function buildIdentityCardHtml(title, code, ttlSec, extra) {
+  const svg = renderCode128Svg(code, 76);
+  const safeTitle = esc(title).replace(/'/g, "\\'");
+  const safeCode = esc(code).replace(/'/g, "\\'");
+  return `
+    <div class="id-code-card" onclick="openFullscreenCode('${safeTitle}', '${safeCode}')">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <b style="font-size:13px;">${esc(title)}</b>
+        <span class="badge ok">${ttlSec ? '约 ' + Math.round(ttlSec / 60) + ' 分钟有效' : '点击放大亮码'}</span>
+      </div>
+      ${svg || '<div class="meta">（非纯 ASCII 字符，请直接展示下方码值）</div>'}
+      <div class="id-code-text">${esc(code)}</div>
+      ${extra ? `<div class="meta" style="margin-top:4px;">${esc(extra)}</div>` : ''}
+      <div style="font-size:11px; color:var(--primary); margin-top:4px;">点击条形码全屏白底放大</div>
+    </div>`;
+}
+
+/* ==================== 1. 正方教务全功能 ==================== */
+async function refreshZfCaptcha() {
+  const res = await api('/api/zf/captcha');
+  if (res.captchaDataUrl) document.getElementById('zf-captcha-img').src = res.captchaDataUrl;
+}
+
+function populateSemesters(sem) {
+  const xnmSel = document.getElementById('zf-xnm');
+  const xqmSel = document.getElementById('zf-xqm');
+  xnmSel.innerHTML = '';
+  xqmSel.innerHTML = '';
+  (sem?.xnm?.options || []).forEach(o => {
+    const opt = document.createElement('option');
+    opt.value = o.value; opt.textContent = o.label;
+    if (o.value === sem.xnm.selected) opt.selected = true;
+    xnmSel.appendChild(opt);
+  });
+  (sem?.xqm?.options || []).forEach(o => {
+    const opt = document.createElement('option');
+    opt.value = o.value; opt.textContent = o.label;
+    if (o.value === sem.xqm.selected) opt.selected = true;
+    xqmSel.appendChild(opt);
+  });
+
+  const wSel = document.getElementById('zf-week');
+  if (!wSel.options.length) {
+    wSel.innerHTML = '<option value="0">全部周次</option>' +
+      Array.from({length: 20}, (_, i) => `<option value="${i+1}">第 ${i+1} 周</option>`).join('');
+  }
+  const rcW = document.getElementById('rc-week');
+  if (!rcW.options.length) {
+    rcW.innerHTML = Array.from({length: 20}, (_, i) => `<option value="${i+1}">第 ${i+1} 周</option>`).join('');
+  }
+  const rcS = document.getElementById('rc-start');
+  const rcE = document.getElementById('rc-end');
+  if (!rcS.options.length) {
+    const opts = Array.from({length: 12}, (_, i) => `<option value="${i+1}">第${i+1}节</option>`).join('');
+    rcS.innerHTML = opts; rcE.innerHTML = opts; rcE.value = '2';
+  }
+  document.getElementById('zf-sem-inline').style.display = 'flex';
+  document.getElementById('zf-workspace').style.display = 'block';
+}
+
+async function zfLogin() {
+  const btn = document.getElementById('zf-login-btn');
+  btn.disabled = true;
+  setStatus('zf-status', 'info', '正在直连许昌学院正方教务...');
+  try {
+    const res = await api('/api/zf/login', {
+      baseUrl: document.getElementById('zf-url').value,
+      username: document.getElementById('zf-user').value,
+      password: document.getElementById('zf-pwd').value,
+      yzm: document.getElementById('zf-yzm').value,
+    });
+    document.getElementById('zf-log').textContent = JSON.stringify(res, null, 2);
+    if (res.ok) {
+      document.getElementById('zf-login-badge').textContent = '已登录';
+      document.getElementById('zf-login-badge').className = 'badge ok';
+      setStatus('zf-status', 'ok', '登录成功！可以自由切换下方「周课表 / 成绩与 GPA / 考试安排 / 空闲教室 / 学籍与公告」');
+      populateSemesters(res.semesters);
+      await zfLoadSchedule();
+    } else {
+      setStatus('zf-status', 'err', res.message || '登录失败');
+      if (res.needCaptcha && res.captchaDataUrl) {
+        document.getElementById('zf-captcha-wrap').style.display = 'block';
+        document.getElementById('zf-captcha-img').src = res.captchaDataUrl;
+      }
+    }
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function zfLoadSchedule() {
+  const xnm = document.getElementById('zf-xnm').value;
+  const xqm = document.getElementById('zf-xqm').value;
+  const res = await api('/api/zf/schedule', { xnm, xqm });
+  document.getElementById('zf-log').textContent = JSON.stringify(res, null, 2);
+  if (res.ok) {
+    zfCourses = res.courses || [];
+    document.getElementById('zf-table-badge').textContent =
+      `${res.studentName || ''} · ${res.semesterLabel || ''} · ${zfCourses.length} 门次`;
+    renderTimetable();
+  } else {
+    setStatus('zf-status', 'err', res.message || '课表拉取失败');
+  }
+}
+
+function renderTimetable() {
+  const week = Number(document.getElementById('zf-week').value || 0);
+  const tbl = document.getElementById('zf-timetable');
+  const days = ['周一','周二','周三','周四','周五','周六','周日'];
+  const colorMap = new Map();
+  let html = '<thead><tr><th class="sec-col">节</th>' + days.map(d => `<th>${d}</th>`).join('') + '</tr></thead><tbody>';
+  for (let sec = 1; sec <= 12; sec++) {
+    html += `<tr><td class="sec-col">${sec}</td>`;
+    for (let day = 1; day <= 7; day++) {
+      const hits = zfCourses.filter(c =>
+        c.weekday === day && c.startSection === sec && (week === 0 || (c.weeks || []).includes(week))
+      );
+      html += '<td>' + hits.map(c => {
+        if (!colorMap.has(c.name)) colorMap.set(c.name, COLORS[colorMap.size % COLORS.length]);
+        return `<div class="course-pill" style="background:${colorMap.get(c.name)}">
+          <b>${esc(c.name)}</b><br/>${esc(c.location)} · ${esc(c.jcRaw)}<br/>${esc(c.weeksRaw)}
+        </div>`;
+      }).join('') + '</td>';
+    }
+    html += '</tr>';
+  }
+  tbl.innerHTML = html + '</tbody>';
+}
+
+async function zfLoadGrades(allTerms) {
+  const xnm = allTerms ? '' : document.getElementById('zf-xnm').value;
+  const xqm = allTerms ? '' : document.getElementById('zf-xqm').value;
+  document.getElementById('zf-grade-table').innerHTML = '<tr><td style="padding:16px;">正在查询成绩...</td></tr>';
+  const res = await api('/api/zf/grades', { xnm, xqm });
+  document.getElementById('zf-log').textContent = JSON.stringify(res, null, 2);
+  if (!res.ok) {
+    document.getElementById('zf-grade-table').innerHTML = `<tr><td style="color:var(--err); padding:14px;">${esc(res.message)}</td></tr>`;
+    return;
+  }
+  const s = res.summary || {};
+  document.getElementById('zf-grade-summary').innerHTML = `
+    <div class="stat-box"><div class="val">${esc(s.avgGpa)}</div><div class="lbl">加权平均绩点 (GPA)</div></div>
+    <div class="stat-box"><div class="val">${esc(s.totalCredit)}</div><div class="lbl">统计总学分</div></div>
+    <div class="stat-box"><div class="val">${esc(s.count)}</div><div class="lbl">课程门数</div></div>
+    <div class="stat-box"><div class="val" style="color:${s.failedCount ? 'var(--err)' : 'var(--ok)'};">${esc(s.failedCount)}</div><div class="lbl">未通过门数</div></div>
+  `;
+  const list = res.grades || [];
+  document.getElementById('zf-grade-table').innerHTML = list.length
+    ? '<thead><tr><th>课程名称</th><th>成绩</th><th>绩点</th><th>学分</th><th>性质</th><th>学期</th></tr></thead><tbody>' +
+      list.map(g => `<tr style="${g.isFailed ? 'background:var(--err-soft);' : ''}">
+        <td><b>${esc(g.courseName)}</b></td>
+        <td style="font-weight:700; color:${g.isFailed ? 'var(--err)' : 'var(--ok)'};">${esc(g.score)}</td>
+        <td>${esc(g.gpa || '—')}</td>
+        <td>${esc(g.credit)}</td>
+        <td>${esc(g.courseType)}</td>
+        <td>${esc(g.term)}</td>
+      </tr>`).join('') + '</tbody>'
+    : '<tr><td style="padding:16px; color:var(--muted);">所选范围暂无成绩记录</td></tr>';
+}
+
+async function zfLoadExams(allTerms) {
+  const xnm = allTerms ? '' : document.getElementById('zf-xnm').value;
+  const xqm = allTerms ? '' : document.getElementById('zf-xqm').value;
+  document.getElementById('zf-exam-list').innerHTML = '正在查询考试安排...';
+  const res = await api('/api/zf/exams', { xnm, xqm });
+  document.getElementById('zf-log').textContent = JSON.stringify(res, null, 2);
+  if (!res.ok) {
+    document.getElementById('zf-exam-list').innerHTML = `<div class="status show err">${esc(res.message)}</div>`;
+    return;
+  }
+  const list = res.exams || [];
+  document.getElementById('zf-exam-list').innerHTML = list.length
+    ? list.map(ex => {
+        const badge = ex.daysLeft === null ? '' :
+          (ex.daysLeft < 0 ? '<span class="badge muted">已结束</span>' :
+           ex.daysLeft === 0 ? '<span class="badge err">今天开考</span>' :
+           `<span class="badge warn">距开考 ${ex.daysLeft} 天</span>`);
+        return `<div class="list-item">
+          <div class="row" style="justify-content:space-between;">
+            <span class="title">${esc(ex.courseName)}</span>
+            ${badge}
+          </div>
+          <div class="meta">时间：${esc(ex.time || '待定')} ｜ 地点：${esc(ex.room || '待定')} ${ex.seat ? '（座位 ' + esc(ex.seat) + '）' : ''}</div>
+          <div class="meta">${esc(ex.campus)} · ${esc(ex.examName)}</div>
+        </div>`;
+      }).join('')
+    : '<div style="color:var(--muted); font-size:13px;">当前所选学期暂未公布考试安排</div>';
+}
+
+async function zfLoadRoomOptions() {
+  const res = await api('/api/zf/free-classroom/options');
+  if (!res.ok) return;
+  rcOptionsLoaded = true;
+  const fill = (id, data, allText) => {
+    const sel = document.getElementById(id);
+    sel.innerHTML = `<option value="">${allText}</option>` +
+      (data?.options || []).filter(o => o.value).map(o => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join('');
+  };
+  fill('rc-campus', res.campuses, '全部校区');
+  fill('rc-building', res.buildings, '全部教学楼');
+}
+
+async function zfQueryRooms() {
+  document.getElementById('rc-count').textContent = '查询中...';
+  const res = await api('/api/zf/free-classroom/query', {
+    xnm: document.getElementById('zf-xnm').value,
+    xqm: document.getElementById('zf-xqm').value,
+    xqh_id: document.getElementById('rc-campus').value,
+    lh: document.getElementById('rc-building').value,
+    week: Number(document.getElementById('rc-week').value),
+    weekday: Number(document.getElementById('rc-weekday').value),
+    startSec: Number(document.getElementById('rc-start').value),
+    endSec: Number(document.getElementById('rc-end').value),
+  });
+  document.getElementById('zf-log').textContent = JSON.stringify(res, null, 2);
+  if (!res.ok) {
+    document.getElementById('rc-count').textContent = '查询失败';
+    document.getElementById('rc-list').innerHTML = `<div class="status show err">${esc(res.message)}</div>`;
+    return;
+  }
+  const rooms = res.rooms || [];
+  document.getElementById('rc-count').textContent = `找到 ${rooms.length} 间空闲教室`;
+  document.getElementById('rc-count').className = 'badge ok';
+  document.getElementById('rc-list').innerHTML = rooms.length
+    ? rooms.map(r => `<div class="list-item" style="margin:0;">
+        <div class="title">${esc(r.name)}</div>
+        <div class="meta">${esc(r.building || r.campus)} · ${esc(r.type || '教室')} · 座位数 ${esc(r.seats || '—')}</div>
+      </div>`).join('')
+    : '<div style="color:var(--muted);">该时段暂无匹配空闲教室</div>';
+}
+
+async function zfLoadProfileNews() {
+  const res = await api('/api/zf/profile-news');
+  if (!res.ok) return;
+  const p = res.profile || {};
+  document.getElementById('zf-profile-box').innerHTML =
+    `姓名：<b>${esc(p.name || '—')}</b><br/>学号：${esc(p.studentId || '—')}<br/>` +
+    `学院：${esc(p.college || '—')}<br/>专业：${esc(p.major || '—')}<br/>` +
+    `班级：${esc(p.className || '—')} ${p.grade ? '(' + esc(p.grade) + '级)' : ''}`;
+  const news = res.news || [];
+  document.getElementById('zf-news-box').innerHTML = news.length
+    ? news.slice(0, 12).map(n => `<div style="padding:6px 0; border-bottom:1px solid var(--border); font-size:13px;">
+        <div>${esc(n.title)}</div><div style="font-size:11px; color:var(--muted);">${esc(n.date)}</div>
+      </div>`).join('')
+    : '<div class="meta">暂无最新教务公告</div>';
+}
+
+/* ==================== 2. 学习通 ==================== */
+async function cxInitQr() {
+  if (cxPollTimer) { clearInterval(cxPollTimer); cxPollTimer = null; }
+  const box = document.getElementById('cx-qr-box');
+  const tip = document.getElementById('cx-qr-tip');
+  box.style.display = 'block';
+  tip.textContent = '正在获取官方二维码...';
+  const res = await api('/api/cx/qr/init', {});
+  if (!res.ok) { tip.textContent = '生成失败：' + (res.message || ''); return; }
+  document.getElementById('cx-qr-img').src = res.qrDataUrl;
+  tip.textContent = '请用手机「学习通 App」扫一扫并点击确认登录';
+  cxPollTimer = setInterval(async () => {
+    const st = await api('/api/cx/qr/poll');
+    tip.textContent = st.message || '';
+    if (st.ok) {
+      clearInterval(cxPollTimer); cxPollTimer = null;
+      setStatus('cx-status', 'ok', `扫码登录成功！欢迎 ${st.profile?.name || ''}（${st.profile?.school || ''}）`);
+      document.getElementById('cx-actions').style.display = 'block';
+    } else if (st.state === 'expired') {
+      clearInterval(cxPollTimer); cxPollTimer = null;
+    }
+  }, 2000);
+}
+
+async function cxPasswordLogin() {
+  setStatus('cx-status', 'info', '正在登录学习通...');
+  const res = await api('/api/cx/login', {
+    phone: document.getElementById('cx-phone').value,
+    password: document.getElementById('cx-pwd').value,
+  });
+  if (res.ok) {
+    setStatus('cx-status', 'ok', `登录成功！欢迎 ${res.profile?.name || ''}（${res.profile?.school || ''}）`);
+    document.getElementById('cx-actions').style.display = 'block';
+  } else {
+    setStatus('cx-status', 'err', res.message || '登录失败');
+  }
+}
+
+async function cxLoadHomework() {
+  document.getElementById('cx-hw-list').innerHTML = '正在扫描全部课程作业与截止时间，请稍等...';
+  const res = await api('/api/cx/homework');
+  if (!res.ok) { document.getElementById('cx-hw-list').innerHTML = `<div class="status show err">${esc(res.message)}</div>`; return; }
+  const items = res.items || [];
+  const pending = items.filter(x => x.pending);
+  document.getElementById('cx-hw-count').textContent = `待交 ${pending.length} / 共 ${items.length}`;
+  document.getElementById('cx-hw-count').className = 'badge ' + (pending.length ? 'warn' : 'ok');
+  document.getElementById('cx-hw-list').innerHTML = items.length
+    ? items.map(h => `<div class="list-item">
+        <div class="row" style="justify-content:space-between;">
+          <span class="badge ${h.pending ? 'err' : 'muted'}">${esc(h.status)}</span>
+          <span style="font-size:12px; color:var(--primary); font-weight:600;">${esc(h.courseName)}</span>
+        </div>
+        <div class="title" style="margin-top:6px;">${esc(h.title)}</div>
+        <div class="meta">${h.deadlineText ? '截止：' + esc(h.deadlineText) : '截止未知'}${h.score ? ' · 得分：' + esc(h.score) : ''}</div>
+      </div>`).join('')
+    : '暂无作业记录';
+}
+
+async function cxLoadNotices() {
+  document.getElementById('cx-notice-list').innerHTML = '正在拉取通知中心...';
+  const res = await api('/api/cx/notices?limit=50');
+  if (!res.ok) { document.getElementById('cx-notice-list').innerHTML = `<div class="status show err">${esc(res.message)}</div>`; return; }
+  const list = res.notices || [];
+  const unread = list.filter(n => !n.isRead).length;
+  document.getElementById('cx-notice-count').textContent = `未读 ${unread} / 共 ${list.length}`;
+  document.getElementById('cx-notice-list').innerHTML = list.length
+    ? list.map(n => `<div class="list-item">
+        <div class="title">${n.isRead ? '' : '<span class="badge err" style="margin-right:6px;">未读</span>'}${esc(n.title)}</div>
+        <div style="font-size:13px; margin-top:6px;">${esc(n.content).slice(0, 260)}</div>
+        <div class="meta">${esc(n.sender)} · ${esc(n.sendTime)}</div>
+      </div>`).join('')
+    : '暂无通知';
+}
+
+/* ==================== 3. 免跳转直出身份码 & 快递 ==================== */
+async function loadParcelUrls() {
+  ['tb-cookie', 'pdd-cookie', 'jd-cookie'].forEach(id => {
+    const v = localStorage.getItem('lab_' + id);
+    if (v) document.getElementById(id).value = v;
+  });
+  const res = await api('/api/parcel/urls');
+  if (!res.ok) return;
+  document.getElementById('parcel-links').innerHTML = Object.values(res.platforms).map(p => `
+    <div class="link-card">
+      <div style="font-weight:600; font-size:13px;">${esc(p.name)}</div>
+      <a href="${esc(p.login)}" target="_blank">① 打开官方登录页 ↗</a>
+      <a href="${esc(p.identityH5)}" target="_blank">官方身份码 H5 ↗</a>
+      <a href="${esc(p.parcelsH5)}" target="_blank">待取包裹页 ↗</a>
+    </div>`).join('');
+}
+
+async function testTaobao() {
+  const ck = document.getElementById('tb-cookie').value.trim();
+  localStorage.setItem('lab_tb-cookie', ck);
+  setStatus('tb-status', 'info', '正在直连菜鸟/淘宝 MTOP 获取身份码与待取包裹...');
+  const res = await api('/api/parcel/taobao', { cookie: ck });
+  if (!res.ok) { setStatus('tb-status', 'err', res.message || '请求失败'); return; }
+
+  let codesHtml = '';
+  if (res.cainiaoCode) {
+    codesHtml += buildIdentityCardHtml('菜鸟官方身份码（直出）', res.cainiaoCode, res.cainiaoTtlSec);
+  }
+  if (res.taobaoCode && res.taobaoCode !== res.cainiaoCode) {
+    codesHtml += buildIdentityCardHtml('淘宝驿站身份码（直出）', res.taobaoCode, res.taobaoTtlSec);
+  }
+  document.getElementById('tb-codes').innerHTML = codesHtml;
+
+  const pkgs = res.packages || [];
+  const hasCode = Boolean(res.cainiaoCode || res.taobaoCode);
+  setStatus('tb-status', (hasCode || pkgs.length) ? 'ok' : 'err',
+    `身份码：${hasCode ? '已直接渲染' : (res.cainiaoError || res.taobaoError || '未获取')} ｜ 包裹：${pkgs.length} 件`);
+
+  document.getElementById('tb-result').innerHTML = pkgs.map(p => `
+    <div class="list-item">
+      <div class="row" style="justify-content:space-between;">
+        <span class="pickup-code-big">${esc(p.pickupCode || '运输中')}</span>
+        <span class="badge muted">${esc(p.company)} · ${esc(p.status)}</span>
+      </div>
+      <div class="title" style="margin-top:4px;">${esc(p.title)}</div>
+      <div class="meta">驿站：${esc(p.station || '—')} ｜ 运单：${esc(p.mailNo)}</div>
+    </div>`).join('');
+}
+
+async function testPdd() {
+  const ck = document.getElementById('pdd-cookie').value.trim();
+  localStorage.setItem('lab_pdd-cookie', ck);
+  setStatus('pdd-status', 'info', '正在直连拼多多官方接口生成身份码与待取包裹...');
+  const res = await api('/api/parcel/pdd', { cookie: ck });
+  if (!res.ok) { setStatus('pdd-status', 'err', res.message || '请求失败'); return; }
+
+  document.getElementById('pdd-codes').innerHTML = res.identityCode
+    ? buildIdentityCardHtml('拼多多官方身份码（直出）', res.identityCode, res.ttlSec, res.mobile ? '绑定手机：' + res.mobile : '')
+    : '';
+  const pkgs = res.packages || [];
+  setStatus('pdd-status', (res.identityCode || pkgs.length) ? 'ok' : 'err',
+    `身份码：${res.identityCode ? '已直接渲染' : (res.identityError || '未获取')} ｜ 包裹：${pkgs.length} 件`);
+  document.getElementById('pdd-result').innerHTML = pkgs.map(p => `
+    <div class="list-item">
+      <div class="row" style="justify-content:space-between;">
+        <span class="pickup-code-big">${esc(p.pickupCode || '运输中')}</span>
+        <span class="badge muted">${esc(p.company)} · ${esc(p.status)}</span>
+      </div>
+      <div class="meta">驿站：${esc(p.station)} ｜ 运单：${esc(p.mailNo)}</div>
+    </div>`).join('');
+}
+
+async function testJd() {
+  const ck = document.getElementById('jd-cookie').value.trim();
+  localStorage.setItem('lab_jd-cookie', ck);
+  setStatus('jd-status', 'info', '正在直连京东 lop-proxy 生成身份码...');
+  const res = await api('/api/parcel/jd', { cookie: ck });
+  if (res.ok && res.identityCode) {
+    setStatus('jd-status', 'ok', '京东身份码直出成功！');
+    document.getElementById('jd-codes').innerHTML =
+      buildIdentityCardHtml('京东官方身份码（直出）', res.identityCode, res.ttlSec);
+  } else {
+    setStatus('jd-status', 'err', res.message || '京东接口未返回码值');
+    document.getElementById('jd-codes').innerHTML = '';
+  }
+}
+
+async function testSms() {
+  const res = await api('/api/parcel/sms', { text: document.getElementById('sms-input').value });
+  if (res.ok) {
+    setStatus('sms-result', 'ok', `识别成功 → 取件码：${res.parsed.code} ｜ 驿站：${res.parsed.station} ｜ 平台：${res.parsed.platform}`);
+  } else {
+    setStatus('sms-result', 'err', '未能从文本中识别出取件码');
+  }
+}
+
+loadParcelUrls();
+</script>
+</body>
+</html>
