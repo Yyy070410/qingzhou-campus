@@ -100,18 +100,18 @@ def patch_android_gradle():
             text,
         )
 
-        # 注入可选 release 签名支持（未配置 key.properties 时自动回退 debug 签名）
+        # 注入可选 release 签名支持（必须放在 plugins {} 块之后、android {} 之前）
         if "key.properties" not in text:
-            keystore_header = """
-def keystoreProperties = new Properties()
+            keystore_header = """def keystoreProperties = new Properties()
 def keystorePropertiesFile = rootProject.file("key.properties")
 if (keystorePropertiesFile.exists()) {
     keystorePropertiesFile.withReader("UTF-8") { reader ->
         keystoreProperties.load(reader)
     }
 }
-"""
-            text = keystore_header + "\n" + text
+
+android {"""
+            text = re.sub(r"\bandroid\s*\{", keystore_header, text, count=1)
             signing_block = """
     signingConfigs {
         release {
