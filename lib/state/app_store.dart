@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/campus_models.dart';
 import '../services/chaoxing_service.dart';
 import '../services/parcel_service.dart';
+import '../services/xcu_news_service.dart';
 import '../services/zhengfang_service.dart';
 
 /// 全局应用状态（非敏感缓存存 SharedPreferences，Cookie/凭证存 FlutterSecureStorage）
@@ -20,6 +21,9 @@ class AppStore extends ChangeNotifier {
   static const _kExams = 'qz_exams';
   static const _kProfile = 'qz_profile';
   static const _kNews = 'qz_news';
+  static const _kSelectedCollege = 'qz_selected_college';
+  static const _kCollegeArticles = 'qz_college_articles';
+  static const _kSchoolArticles = 'qz_school_articles';
   static const _kCxProfile = 'qz_cx_profile';
   static const _kCxHomeworks = 'qz_cx_homeworks';
   static const _kCxNotices = 'qz_cx_notices';
@@ -35,6 +39,7 @@ class AppStore extends ChangeNotifier {
   final ZhengfangService zhengfang = ZhengfangService();
   final ChaoxingService chaoxing = ChaoxingService();
   final ParcelService parcel = ParcelService();
+  final XcuNewsService xcuNews = XcuNewsService();
   final FlutterSecureStorage _secure = const FlutterSecureStorage();
   SharedPreferences? _prefs;
 
@@ -52,6 +57,9 @@ class AppStore extends ChangeNotifier {
   List<ExamItem> exams = [];
   StudentProfile studentProfile = const StudentProfile();
   List<AcademicNewsItem> academicNews = [];
+  String selectedCollegeId = XcuNewsService.colleges.first.id;
+  List<PortalArticle> collegeArticles = [];
+  List<PortalArticle> schoolArticles = [];
 
   // 学习通状态
   ChaoxingProfile? cxProfile;
@@ -113,6 +121,16 @@ class AppStore extends ChangeNotifier {
       }
       academicNews =
           _decodeList(_prefs?.getString(_kNews), AcademicNewsItem.fromJson);
+      selectedCollegeId =
+          _prefs?.getString(_kSelectedCollege) ?? XcuNewsService.colleges.first.id;
+      collegeArticles = _decodeList(
+        _prefs?.getString(_kCollegeArticles),
+        PortalArticle.fromJson,
+      );
+      schoolArticles = _decodeList(
+        _prefs?.getString(_kSchoolArticles),
+        PortalArticle.fromJson,
+      );
 
       final cxProfStr = _prefs?.getString(_kCxProfile);
       if (cxProfStr != null && cxProfStr.isNotEmpty) {
@@ -240,6 +258,36 @@ class AppStore extends ChangeNotifier {
     await _prefs?.setString(
       _kNews,
       jsonEncode(news.map((e) => e.toJson()).toList()),
+    );
+    // 根据正方学籍学院名称自动匹配所在学院官网
+    final matched = XcuNewsService.matchCollegeByName(profile.college);
+    if (matched != null) {
+      selectedCollegeId = matched.id;
+      await _prefs?.setString(_kSelectedCollege, selectedCollegeId);
+    }
+    notifyListeners();
+  }
+
+  Future<void> setSelectedCollege(String collegeId) async {
+    selectedCollegeId = collegeId;
+    await _prefs?.setString(_kSelectedCollege, collegeId);
+    notifyListeners();
+  }
+
+  Future<void> saveCollegeArticles(List<PortalArticle> list) async {
+    collegeArticles = list;
+    await _prefs?.setString(
+      _kCollegeArticles,
+      jsonEncode(list.map((e) => e.toJson()).toList()),
+    );
+    notifyListeners();
+  }
+
+  Future<void> saveSchoolArticles(List<PortalArticle> list) async {
+    schoolArticles = list;
+    await _prefs?.setString(
+      _kSchoolArticles,
+      jsonEncode(list.map((e) => e.toJson()).toList()),
     );
     notifyListeners();
   }

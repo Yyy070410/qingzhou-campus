@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/campus_models.dart';
+import '../services/xcu_news_service.dart';
 import '../services/zhengfang_service.dart';
 import '../state/app_store.dart';
 import '../widgets/webview_login_page.dart';
@@ -33,6 +34,11 @@ class _AcademicPageState extends State<AcademicPage>
   List<FreeClassroomItem> _freeRooms = [];
   bool _roomQueried = false;
 
+  // 学院资讯状态（许昌学院官网 + 所在二级学院官网）
+  XcuNewsChannel _newsChannel = XcuNewsChannel.college;
+  String _newsKeyword = '';
+  bool _newsAutoLoaded = false;
+
   static const _courseColors = [
     Color(0xFFE3F2FD),
     Color(0xFFE8F5E9),
@@ -47,7 +53,13 @@ class _AcademicPageState extends State<AcademicPage>
   @override
   void initState() {
     super.initState();
-    _tabCtrl = TabController(length: 5, vsync: this);
+    _tabCtrl = TabController(length: 6, vsync: this);
+    _tabCtrl.addListener(() {
+      if (_tabCtrl.index == 4 && !_newsAutoLoaded && !_tabCtrl.indexIsChanging) {
+        _newsAutoLoaded = true;
+        _refreshPortalNews(silent: true);
+      }
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final store = context.read<AppStore>();
@@ -982,6 +994,345 @@ class _AcademicPageState extends State<AcademicPage>
     );
   }
 
+  Future<void> _refreshPortalNews({bool silent = false}) async {
+    final store = context.read<AppStore>();
+    setState(() => _loading = true);
+    try {
+      if (_newsChannel == XcuNewsChannel.college) {
+        final col = XcuNewsService.findById(store.selectedCollegeId);
+        final items = await store.xcuNews.fetchCollegeNews(col);
+        await store.saveCollegeArticles(items);
+        if (!silent) _toast('已更新 ${col.name} ${items.length} 条资讯');
+      } else {
+        final items = await store.xcuNews.fetchSchoolChannel(_newsChannel);
+        await store.saveSchoolArticles(items);
+        if (!silent) _toast('已更新许昌学院官网 ${items.length} 条资讯');
+      }
+    } catch (e) {
+      if (!silent) {
+        _toast(e.toString().replaceFirst('Exception: ', ''));
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _pickCollegeDialog(AppStore store) async {
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.65,
+        minChildSize: 0.4,
+        maxChildSize: 0.9,
+        builder: (ctx, scrollCtrl) => Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+              child: Row(
+                children: [
+                  const Text(
+                    '选择所在学院（许昌学院）',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                  const Spacer(),
+                  if (store.studentProfile.college.isNotEmpty)
+                    Text(
+                      '学籍：${store.studentProfile.college}',
+                      style:
+                          const TextStyle(fontSize: 12, color: Colors.black54),
+                    ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: ListView.builder(
+                controller: scrollCtrl,
+                itemCount: XcuNewsService.colleges.length,
+                itemBuilder: (_, i) {
+                  final c = XcuNewsService.colleges[i];
+                  final selected = c.id == store.selectedCollegeId;
+                  return ListTile(
+                    dense: true,
+                    title: Text(
+                      c.name,
+                      style: TextStyle(
+                        fontWeight:
+                            selected ? FontWeight.bold : FontWeight.normal,
+                      ),
+                    ),
+                    subtitle: Text(c.url, style: const TextStyle(fontSize: 11)),
+                    trailing: selected
+                        ? Icon(Icons.check_circle,
+                            color: Theme.of(ctx).colorScheme.primary)
+                        : null,
+                    onTap: () => Navigator.of(ctx).pop(c.id),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (picked != null && picked != store.selectedCollegeId) {
+      await store.setSelectedCollege(picked);
+      setState(() => _newsChannel = XcuNewsChannel.college);
+      await _refreshPortalNews();
+    }
+  }
+
+  Widget _buildCollegeNewsTab(AppStore store) {
+    final currentCollege = XcuNewsService.findById(store.selectedCollegeId);
+    final rawList = _newsChannel == XcuNewsChannel.college
+        ? store.collegeArticles
+        : store.schoolArticles;
+    final kw = _newsKeyword.trim().toLowerCase();
+    final list = kw.isEmpty
+        ? rawList
+        : rawList
+            .where((a) =>
+                a.title.toLowerCase().contains(kw) ||
+                a.source.toLowerCase().contains(kw))
+            .toList();
+
+    String currentPortalUrl() {
+      switch (_newsChannel) {
+        case XcuNewsChannel.college:
+          return currentCollege.url;
+        case XcuNewsChannel.schoolNotice:
+          return XcuNewsService.schoolNoticeUrl;
+        case XcuNewsChannel.schoolNews:
+          return XcuNewsService.schoolNewsUrl;
+        case XcuNewsChannel.schoolAcademic:
+          return XcuNewsService.schoolAcademicUrl;
+      }
+    }
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // 所在学院绑定提示条
+              Card(
+                margin: EdgeInsets.zero,
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.account_balance_outlined, size: 18),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              currentCollege.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13.5,
+                              ),
+                            ),
+                            Text(
+                              store.studentProfile.college.isNotEmpty
+                                  ? '已关联正方学籍院系 · 直连学院官网'
+                                  : '可手动切换所在学院，或登录教务自动识别',
+                              style: const TextStyle(
+                                  fontSize: 11, color: Colors.black54),
+                            ),
+                          ],
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => _pickCollegeDialog(store),
+                        child: const Text('切换学院'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              // 栏目切换胶囊
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    ChoiceChip(
+                      label: const Text('本院通知'),
+                      selected: _newsChannel == XcuNewsChannel.college,
+                      onSelected: (_) {
+                        setState(() => _newsChannel = XcuNewsChannel.college);
+                        _refreshPortalNews(silent: true);
+                      },
+                    ),
+                    const SizedBox(width: 6),
+                    ChoiceChip(
+                      label: const Text('学校通知通告'),
+                      selected: _newsChannel == XcuNewsChannel.schoolNotice,
+                      onSelected: (_) {
+                        setState(
+                            () => _newsChannel = XcuNewsChannel.schoolNotice);
+                        _refreshPortalNews(silent: true);
+                      },
+                    ),
+                    const SizedBox(width: 6),
+                    ChoiceChip(
+                      label: const Text('校园要闻'),
+                      selected: _newsChannel == XcuNewsChannel.schoolNews,
+                      onSelected: (_) {
+                        setState(
+                            () => _newsChannel = XcuNewsChannel.schoolNews);
+                        _refreshPortalNews(silent: true);
+                      },
+                    ),
+                    const SizedBox(width: 6),
+                    ChoiceChip(
+                      label: const Text('学术预告'),
+                      selected: _newsChannel == XcuNewsChannel.schoolAcademic,
+                      onSelected: (_) {
+                        setState(
+                            () => _newsChannel = XcuNewsChannel.schoolAcademic);
+                        _refreshPortalNews(silent: true);
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      decoration: const InputDecoration(
+                        hintText: '搜索校网/院网通知标题',
+                        prefixIcon: Icon(Icons.search, size: 18),
+                        isDense: true,
+                        border: OutlineInputBorder(),
+                      ),
+                      onChanged: (v) => setState(() => _newsKeyword = v),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  IconButton.filledTonal(
+                    tooltip: '刷新资讯',
+                    onPressed: _loading ? null : () => _refreshPortalNews(),
+                    icon: const Icon(Icons.refresh, size: 18),
+                  ),
+                  IconButton.outlined(
+                    tooltip: '应用内打开官网',
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => WebViewPortalPage(
+                            title: _newsChannel == XcuNewsChannel.college
+                                ? currentCollege.name
+                                : '许昌学院官网',
+                            initialUrl: currentPortalUrl(),
+                            mobileUa: false,
+                          ),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.open_in_browser, size: 18),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: list.isEmpty
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('点击右上角刷新按钮加载官网最新通知'),
+                      const SizedBox(height: 8),
+                      FilledButton.tonalIcon(
+                        onPressed: _loading ? null : () => _refreshPortalNews(),
+                        icon: const Icon(Icons.refresh, size: 16),
+                        label: const Text('立即获取资讯'),
+                      ),
+                    ],
+                  ),
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
+                  itemCount: list.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 6),
+                  itemBuilder: (_, i) {
+                    final a = list[i];
+                    return Card(
+                      margin: EdgeInsets.zero,
+                      child: ListTile(
+                        dense: true,
+                        title: Text(
+                          a.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 6, vertical: 1),
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .primaryContainer
+                                      .withOpacity(0.7),
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: Text(
+                                  a.category.isNotEmpty ? a.category : a.source,
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onPrimaryContainer,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                a.date.isEmpty ? a.source : a.date,
+                                style: const TextStyle(fontSize: 11.5),
+                              ),
+                            ],
+                          ),
+                        ),
+                        trailing: const Icon(Icons.chevron_right, size: 18),
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => WebViewPortalPage(
+                                title: a.source,
+                                initialUrl: a.url,
+                                mobileUa: false,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildProfileNewsTab(AppStore store) {
     final p = store.studentProfile;
     return ListView(
@@ -1072,6 +1423,7 @@ class _AcademicPageState extends State<AcademicPage>
             Tab(text: '成绩/GPA'),
             Tab(text: '考试'),
             Tab(text: '空教室'),
+            Tab(text: '学院资讯'),
             Tab(text: '学籍公告'),
           ],
         ),
@@ -1087,6 +1439,7 @@ class _AcademicPageState extends State<AcademicPage>
                 _buildGradesTab(store),
                 _buildExamsTab(store),
                 _buildFreeRoomsTab(),
+                _buildCollegeNewsTab(store),
                 _buildProfileNewsTab(store),
               ],
             ),

@@ -1,0 +1,1443 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>轻舟校园 v2.0 — 移动端 UI 交互样式预览</title>
+  <style>
+    :root {
+      --primary: #2563EB;
+      --primary-soft: #DBEAFE;
+      --primary-text: #1E40AF;
+      --bg: #F6F7FB;
+      --surface: #FFFFFF;
+      --surface-2: #F1F5F9;
+      --border: rgba(15, 23, 42, 0.10);
+      --text: #0F172A;
+      --text-2: #64748B;
+      --radius: 12px;
+      --nav-bg: #FFFFFF;
+      --pill-bg: #DBEAFE;
+      --page-bg: #E2E8F0;
+    }
+
+    body[data-theme="mint"] {
+      --primary: #0D9488;
+      --primary-soft: #CCFBF1;
+      --primary-text: #115E59;
+      --pill-bg: #CCFBF1;
+      --bg: #F4FAF9;
+    }
+
+    body[data-theme="warm"] {
+      --primary: #D97706;
+      --primary-soft: #FEF3C7;
+      --primary-text: #92400E;
+      --pill-bg: #FEF3C7;
+      --bg: #FBF9F5;
+    }
+
+    body[data-theme="mono"] {
+      --primary: #111827;
+      --primary-soft: #E5E7EB;
+      --primary-text: #111827;
+      --pill-bg: #E5E7EB;
+      --bg: #F7F7F8;
+    }
+
+    body[data-theme="dark"] {
+      --primary: #60A5FA;
+      --primary-soft: rgba(96, 165, 250, 0.18);
+      --primary-text: #93C5FD;
+      --bg: #0F172A;
+      --surface: #1E293B;
+      --surface-2: #334155;
+      --border: rgba(255, 255, 255, 0.10);
+      --text: #F8FAFC;
+      --text-2: #94A3B8;
+      --nav-bg: #1E293B;
+      --pill-bg: rgba(96, 165, 250, 0.22);
+      --page-bg: #020617;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+      background: var(--page-bg);
+      color: #0F172A;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      gap: 32px;
+      flex-wrap: wrap;
+      transition: background 0.25s;
+    }
+
+    /* 左侧控制与说明面板 */
+    .studio-panel {
+      width: 340px;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(12px);
+      border-radius: 20px;
+      padding: 22px;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.12);
+      border: 1px solid rgba(15, 23, 42, 0.08);
+    }
+    .studio-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      color: #2563EB;
+      background: #DBEAFE;
+      padding: 3px 9px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .studio-panel h1 {
+      font-size: 20px;
+      margin-bottom: 6px;
+      color: #0F172A;
+    }
+    .studio-panel p.desc {
+      font-size: 13px;
+      color: #475569;
+      line-height: 1.55;
+      margin-bottom: 16px;
+    }
+    .ctrl-group {
+      margin-bottom: 16px;
+    }
+    .ctrl-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: #334155;
+      margin-bottom: 8px;
+      display: block;
+    }
+    .theme-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .theme-btn {
+      border: 1.5px solid #E2E8F0;
+      background: #FFFFFF;
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      color: #1E293B;
+      transition: all 0.15s;
+    }
+    .theme-btn:hover { border-color: #94A3B8; }
+    .theme-btn.active {
+      border-color: #2563EB;
+      background: #EFF6FF;
+      color: #1D4ED8;
+    }
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .seg-row {
+      display: flex;
+      background: #F1F5F9;
+      padding: 3px;
+      border-radius: 10px;
+      gap: 4px;
+    }
+    .seg-btn {
+      flex: 1;
+      border: none;
+      background: transparent;
+      padding: 7px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #475569;
+      cursor: pointer;
+    }
+    .seg-btn.active {
+      background: #FFFFFF;
+      color: #0F172A;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+    .quick-tips {
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 12px;
+      color: #475569;
+      line-height: 1.65;
+    }
+    .quick-tips b { color: #0F172A; }
+
+    /* 手机真机外框 */
+    .phone-frame {
+      width: 392px;
+      height: 820px;
+      background: #0F172A;
+      border-radius: 48px;
+      padding: 11px;
+      box-shadow: 0 30px 70px rgba(15, 23, 42, 0.35), 0 0 0 2px rgba(255,255,255,0.12) inset;
+      position: relative;
+      transition: border-radius 0.25s;
+    }
+    .phone-frame.android {
+      border-radius: 34px;
+      padding: 9px;
+    }
+    .phone-screen {
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border-radius: 38px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      transition: background 0.2s, color 0.2s, border-radius 0.25s;
+    }
+    .phone-frame.android .phone-screen {
+      border-radius: 26px;
+    }
+
+    /* 状态栏 */
+    .status-bar {
+      height: 40px;
+      background: var(--surface);
+      padding: 0 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      flex-shrink: 0;
+      position: relative;
+    }
+    .dynamic-island {
+      width: 102px;
+      height: 24px;
+      background: #000000;
+      border-radius: 999px;
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      top: 8px;
+    }
+    .phone-frame.android .dynamic-island {
+      width: 14px;
+      height: 14px;
+      top: 12px;
+    }
+
+    /* AppBar */
+    .app-bar {
+      background: var(--surface);
+      padding: 8px 14px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .app-bar.has-tabs {
+      border-bottom: none;
+      padding-bottom: 4px;
+    }
+    .app-title {
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.2px;
+    }
+    .app-action {
+      border: none;
+      background: transparent;
+      color: var(--primary);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 8px;
+      border-radius: 8px;
+    }
+    .app-action:hover { background: var(--primary-soft); }
+
+    /* 顶部子 TabBar */
+    .sub-tabs {
+      background: var(--surface);
+      display: flex;
+      overflow-x: auto;
+      border-bottom: 1px solid var(--border);
+      padding: 0 6px;
+      flex-shrink: 0;
+      scrollbar-width: none;
+    }
+    .sub-tabs::-webkit-scrollbar { display: none; }
+    .sub-tab {
+      border: none;
+      background: transparent;
+      color: var(--text-2);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 10px 12px;
+      cursor: pointer;
+      position: relative;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .sub-tab.active { color: var(--primary); }
+    .sub-tab.active::after {
+      content: "";
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 0;
+      height: 2.5px;
+      border-radius: 3px 3px 0 0;
+      background: var(--primary);
+    }
+
+    /* 主滚动内容 */
+    .page-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 12px 16px;
+      scrollbar-width: thin;
+    }
+    .page-view { display: none; height: 100%; flex-direction: column; }
+    .page-view.active { display: flex; }
+
+    /* 通用卡片与按钮 */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 13px;
+      margin-bottom: 10px;
+    }
+    .row { display: flex; align-items: center; gap: 8px; }
+    .between { justify-content: space-between; }
+    .btn {
+      border: none;
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: var(--primary); color: #FFFFFF; }
+    .btn-tonal { background: var(--primary-soft); color: var(--primary-text); }
+    .btn-outline {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-sm { padding: 5px 11px; font-size: 12px; }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-2);
+      cursor: pointer;
+    }
+    .chip.selected {
+      background: var(--primary-soft);
+      color: var(--primary-text);
+      border-color: transparent;
+    }
+    .badge {
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    /* 课表网格 */
+    .week-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .week-nav {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .icon-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      cursor: pointer;
+      font-size: 15px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .icon-btn:hover { background: var(--surface-2); }
+
+    .timetable-head {
+      display: grid;
+      grid-template-columns: 24px repeat(7, 1fr);
+      gap: 2px;
+      margin-bottom: 4px;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-2);
+    }
+    .timetable-head .today {
+      background: var(--primary-soft);
+      color: var(--primary-text);
+      border-radius: 6px;
+      padding: 3px 0;
+    }
+    .timetable-wrap {
+      display: grid;
+      grid-template-columns: 24px 1fr;
+      gap: 2px;
+      position: relative;
+    }
+    .sec-col {
+      display: flex;
+      flex-direction: column;
+    }
+    .sec-cell {
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      color: var(--text-2);
+    }
+    .grid-canvas {
+      position: relative;
+      height: 528px; /* 12 * 44 */
+      background-image: linear-gradient(to bottom, var(--border) 1px, transparent 1px);
+      background-size: 100% 44px;
+    }
+    .course-block {
+      position: absolute;
+      border-radius: 6px;
+      padding: 4px;
+      font-size: 10px;
+      line-height: 1.2;
+      color: #0F172A;
+      overflow: hidden;
+      cursor: pointer;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+      transition: transform 0.12s;
+    }
+    .course-block:active { transform: scale(0.96); }
+    .course-block .cname { font-weight: 700; margin-bottom: 2px; }
+    .course-block .cloc { font-size: 9px; opacity: 0.72; }
+
+    /* 成绩指标 */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      text-align: center;
+      gap: 4px;
+    }
+    .metric-val { font-size: 17px; font-weight: 800; color: var(--text); }
+    .metric-lbl { font-size: 11px; color: var(--text-2); margin-top: 2px; }
+
+    .list-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 11px 12px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+    }
+    .list-title { font-size: 13.5px; font-weight: 700; color: var(--text); }
+    .list-sub { font-size: 11.5px; color: var(--text-2); margin-top: 3px; line-height: 1.45; }
+
+    /* 输入框与下拉 */
+    .input, .select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 12.5px;
+      outline: none;
+    }
+    .input:focus, .select:focus { border-color: var(--primary); }
+
+    /* 身份码卡片 */
+    .barcode-box {
+      background: #FFFFFF;
+      border: 1.5px solid rgba(37, 99, 235, 0.28);
+      border-radius: 12px;
+      padding: 11px;
+      cursor: pointer;
+      margin-top: 8px;
+      transition: transform 0.12s;
+    }
+    .barcode-box:active { transform: scale(0.98); }
+    .barcode-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #0F172A;
+    }
+    .barcode-code {
+      text-align: center;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      color: #0F172A;
+      margin-top: 5px;
+    }
+    .barcode-sub {
+      text-align: center;
+      font-size: 10.5px;
+      color: #64748B;
+      margin-top: 2px;
+    }
+    .pkg-row {
+      background: var(--surface-2);
+      border-radius: 9px;
+      padding: 8px 10px;
+      margin-top: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .pkg-code {
+      font-size: 14px;
+      font-weight: 800;
+      color: #EA580C;
+    }
+
+    /* 底部 Material 3 NavigationBar */
+    .bottom-nav {
+      height: 68px;
+      background: var(--nav-bg);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      padding: 6px 6px 12px;
+      flex-shrink: 0;
+    }
+    .nav-item {
+      border: none;
+      background: transparent;
+      color: var(--text-2);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .nav-pill {
+      width: 54px;
+      height: 28px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      transition: background 0.18s;
+    }
+    .nav-item.active { color: var(--text); }
+    .nav-item.active .nav-pill {
+      background: var(--pill-bg);
+      color: var(--primary-text);
+    }
+
+    /* 弹窗与底部抽屉（手机屏内） */
+    .modal-mask {
+      position: absolute;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .modal-mask.open { display: flex; }
+    .modal-card {
+      width: 100%;
+      background: #FFFFFF;
+      color: #0F172A;
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.35);
+      animation: popIn 0.16s ease-out;
+    }
+    @keyframes popIn {
+      from { transform: scale(0.94); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+    .sheet-mask {
+      position: absolute;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.55);
+      display: none;
+      align-items: flex-end;
+      z-index: 45;
+    }
+    .sheet-mask.open { display: flex; }
+    .sheet-card {
+      width: 100%;
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 20px 20px 0 0;
+      padding: 18px 18px 24px;
+      animation: slideUp 0.18s ease-out;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(30px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .toast {
+      position: absolute;
+      left: 50%;
+      bottom: 80px;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.92);
+      color: #FFFFFF;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+      z-index: 60;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; }
+
+    .settings-group {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+    .settings-row {
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      gap: 10px;
+    }
+    .settings-row:last-child { border-bottom: none; }
+  </style>
+</head>
+<body data-theme="default">
+  <!-- 左侧样式试配面板 -->
+  <aside class="studio-panel">
+    <span class="studio-badge">轻舟校园 v2.0 · 1:1 交互预览</span>
+    <h1>软件 UI 样式实验室</h1>
+    <p class="desc">
+      右侧手机画面完整还原当前已打包 APK / IPA 的真实 <b>Material 3 极简蓝</b>界面与全部交互流程。你也可以实时切换不同配色与机型边框，挑选喜欢的风格后再应用到 App。
+    </p>
+
+    <div class="ctrl-group">
+      <span class="ctrl-label">主题配色方案（默认 = 当前实装版）</span>
+      <div class="theme-grid">
+        <button class="theme-btn active" onclick="setTheme('default', this)">
+          <span class="dot" style="background:#2563EB"></span>默认极简蓝
+        </button>
+        <button class="theme-btn" onclick="setTheme('dark', this)">
+          <span class="dot" style="background:#0F172A"></span>暗夜深色模式
+        </button>
+        <button class="theme-btn" onclick="setTheme('mint', this)">
+          <span class="dot" style="background:#0D9488"></span>清新薄荷青
+        </button>
+        <button class="theme-btn" onclick="setTheme('warm', this)">
+          <span class="dot" style="background:#D97706"></span>柔和暖杏橙
+        </button>
+        <button class="theme-btn" onclick="setTheme('mono', this)">
+          <span class="dot" style="background:#111827"></span>极简黑白灰
+        </button>
+      </div>
+    </div>
+
+    <div class="ctrl-group">
+      <span class="ctrl-label">预览设备外观</span>
+      <div class="seg-row">
+        <button class="seg-btn active" onclick="setDevice('ios', this)">iOS 灵动岛</button>
+        <button class="seg-btn" onclick="setDevice('android', this)">Android 挖孔屏</button>
+      </div>
+    </div>
+
+    <div class="quick-tips">
+      <b>可点击体验的真实交互：</b><br/>
+      • <b>教务</b>：周课表、成绩/GPA、考试、空教室、<b>学院资讯（直连许昌学院官网 + 22 个二级学院真实通知）</b><br/>
+      • <b>学习通</b>：筛未完成作业、搜索通知、点开通知正文、点「登录」看扫码抽屉<br/>
+      • <b>快递/码</b>：<b>点击条形码全屏白底放大</b>、复制取件码、测试短信一键识别<br/>
+      • <b>设置</b>：查看教务网址、周次推算与各平台本地安全凭证状态
+    </div>
+  </aside>
+
+  <!-- 右侧手机真机交互画布 -->
+  <div class="phone-frame" id="phoneFrame">
+    <div class="phone-screen">
+      <div class="status-bar">
+        <span>09:41</span>
+        <div class="dynamic-island"></div>
+        <span>5G 100%</span>
+      </div>
+
+      <!-- TAB 0: 教务 -->
+      <section class="page-view active" id="page-0">
+        <div class="app-bar has-tabs">
+          <div class="app-title">正方教务</div>
+          <button class="app-action" onclick="toast('已连接许昌学院正方教务')">✓ 切换账号</button>
+        </div>
+        <div class="sub-tabs" id="zfSubTabs">
+          <button class="sub-tab active" onclick="switchZfTab(0, this)">周课表</button>
+          <button class="sub-tab" onclick="switchZfTab(1, this)">成绩/GPA</button>
+          <button class="sub-tab" onclick="switchZfTab(2, this)">考试</button>
+          <button class="sub-tab" onclick="switchZfTab(3, this)">空教室</button>
+          <button class="sub-tab" onclick="switchZfTab(4, this)">学院资讯</button>
+          <button class="sub-tab" onclick="switchZfTab(5, this)">学籍公告</button>
+        </div>
+        <div class="page-body" id="zfBody"></div>
+      </section>
+
+      <!-- TAB 1: 学习通 -->
+      <section class="page-view" id="page-1">
+        <div class="app-bar has-tabs">
+          <div class="app-title">学习通 · 张轻舟</div>
+          <button class="app-action" onclick="openCxLoginSheet()">⇄ 切换账号</button>
+        </div>
+        <div class="sub-tabs">
+          <button class="sub-tab active" onclick="switchCxTab(0, this)">作业 DDL</button>
+          <button class="sub-tab" onclick="switchCxTab(1, this)">通知中心</button>
+        </div>
+        <div class="page-body" id="cxBody"></div>
+      </section>
+
+      <!-- TAB 2: 快递与身份码 -->
+      <section class="page-view" id="page-2">
+        <div class="app-bar">
+          <div class="app-title">快递与身份码</div>
+          <button class="app-action" onclick="toast('已刷新淘宝/拼多多/京东最新身份码')">↻ 刷新全部</button>
+        </div>
+        <div class="page-body" id="parcelBody"></div>
+      </section>
+
+      <!-- TAB 3: 设置 -->
+      <section class="page-view" id="page-3">
+        <div class="app-bar">
+          <div class="app-title">设置与账号</div>
+        </div>
+        <div class="page-body">
+          <div class="settings-group">
+            <div class="settings-row" onclick="toast('默认已适配许昌学院，可自由修改为任意正方高校网址')" style="cursor:pointer">
+              <div>
+                <div class="list-title">正方教务系统地址</div>
+                <div class="list-sub">https://jwglxt.xcu.edu.cn/jwglxt/</div>
+              </div>
+              <span style="color:var(--text-2)">›</span>
+            </div>
+            <div class="settings-row" onclick="toast('点击弹出系统日历选择开学周一')" style="cursor:pointer">
+              <div>
+                <div class="list-title">开学第一周起始日期</div>
+                <div class="list-sub">2026-09-01（当前推算第 12 周）</div>
+              </div>
+              <span style="color:var(--text-2)">›</span>
+            </div>
+          </div>
+
+          <div class="settings-group">
+            <div class="settings-row">
+              <div>
+                <div class="list-title">正方教务登录态</div>
+                <div class="list-sub">已连接 · 许昌学院</div>
+              </div>
+              <button class="app-action" onclick="toast('已退出正方登录')">退出</button>
+            </div>
+            <div class="settings-row">
+              <div>
+                <div class="list-title">超星学习通登录态</div>
+                <div class="list-sub">已连接（张轻舟）</div>
+              </div>
+              <button class="app-action" onclick="toast('已退出学习通')">退出</button>
+            </div>
+            <div class="settings-row">
+              <div>
+                <div class="list-title">购物平台凭证（本机加密区）</div>
+                <div class="list-sub">淘宝：已绑定 · 拼多多：已绑定 · 京东：已绑定</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="settings-group">
+            <div class="settings-row" onclick="toast('确认弹窗：清空本地缓存与 Cookie')" style="cursor:pointer">
+              <div class="list-title" style="color:#DC2626">清除全部本地缓存与登录凭证</div>
+            </div>
+          </div>
+
+          <p style="text-align:center;font-size:11px;color:var(--text-2);line-height:1.6;margin-top:14px">
+            轻舟校园 v2.0 · 纯本地直连架构 · MIT 开源<br/>
+            所有账号与 Cookie 仅保存在设备本地，不经过任何第三方服务器
+          </p>
+        </div>
+      </section>
+
+      <!-- 底部四栏导航 -->
+      <nav class="bottom-nav">
+        <button class="nav-item active" onclick="switchMainTab(0, this)">
+          <div class="nav-pill">🎓</div>
+          <span>教务</span>
+        </button>
+        <button class="nav-item" onclick="switchMainTab(1, this)">
+          <div class="nav-pill">📝</div>
+          <span>学习通</span>
+        </button>
+        <button class="nav-item" onclick="switchMainTab(2, this)">
+          <div class="nav-pill">📦</div>
+          <span>快递/码</span>
+        </button>
+        <button class="nav-item" onclick="switchMainTab(3, this)">
+          <div class="nav-pill">⚙️</div>
+          <span>设置</span>
+        </button>
+      </nav>
+
+      <!-- 手机屏内全屏白底条形码弹窗 -->
+      <div class="modal-mask" id="barcodeModal" onclick="closeModal('barcodeModal')">
+        <div class="modal-card" onclick="event.stopPropagation()">
+          <div style="text-align:center">
+            <div id="bmTitle" style="font-size:16px;font-weight:800;margin-bottom:4px"></div>
+            <div id="bmSub" style="font-size:11.5px;color:#64748B;margin-bottom:14px"></div>
+            <div id="bmSvg" style="margin:0 auto"></div>
+            <div id="bmCode" style="font-family:monospace;font-size:16px;font-weight:800;letter-spacing:1.6px;margin:12px 0 16px"></div>
+            <div class="row" style="justify-content:center">
+              <button class="btn btn-outline" onclick="copyText(currentModalCode)">复制码值</button>
+              <button class="btn btn-primary" onclick="closeModal('barcodeModal')">关闭</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 手机屏内底部详情抽屉 -->
+      <div class="sheet-mask" id="bottomSheet" onclick="closeSheet()">
+        <div class="sheet-card" id="sheetContent" onclick="event.stopPropagation()"></div>
+      </div>
+
+      <div class="toast" id="toastEl"></div>
+    </div>
+  </div>
+
+  <script src="/code128.js"></script>
+  <script>
+    // ---------- 演示数据（1:1 匹配 App 内数据结构） ----------
+    let currentWeek = 12;
+    let zfSubIdx = 0;
+    let cxSubIdx = 0;
+    let onlyPendingHw = true;
+    let onlyUnreadNotice = false;
+    let noticeKw = '';
+    let gradesAll = false;
+    let currentModalCode = '';
+    let newsChannel = 'college';
+    let selectedCollegeIdx = 0;
+    let newsKeyword = '';
+    let newsLoading = false;
+    let newsItems = [];
+
+    const XCU_COLLEGES = [
+      { name: '信息工程学院（软件学院）', url: 'https://xxgcxy.xcu.edu.cn/' },
+      { name: '电气工程学院', url: 'https://dqjxgc.xcu.edu.cn/' },
+      { name: '机电工程学院', url: 'https://jidian.xcu.edu.cn/' },
+      { name: '数理学院', url: 'https://shuxue.xcu.edu.cn/' },
+      { name: '化工与材料学院', url: 'https://cailiao.xcu.edu.cn/' },
+      { name: '土木工程学院', url: 'https://tumu.xcu.edu.cn/' },
+      { name: '地理与空间信息学院', url: 'https://chenghuan.xcu.edu.cn/' },
+      { name: '食品与药学院', url: 'https://shipin.xcu.edu.cn/' },
+      { name: '医学院', url: 'https://yxy.xcu.edu.cn/' },
+      { name: '商学院', url: 'https://jingguan.xcu.edu.cn/' },
+      { name: '法学院', url: 'https://fazheng.xcu.edu.cn/' },
+      { name: '文史与传媒学院', url: 'https://zhongwen.xcu.edu.cn/' },
+      { name: '外国语学院', url: 'https://wgyxy.xcu.edu.cn/' },
+      { name: '教育学院', url: 'https://jiaoyu.xcu.edu.cn/' },
+      { name: '马克思主义学院', url: 'https://xcmy.xcu.edu.cn/' },
+      { name: '体育学院', url: 'https://tiyu.xcu.edu.cn/' },
+      { name: '美术与设计学院', url: 'https://meishu.xcu.edu.cn/' },
+      { name: '音乐舞蹈学院', url: 'https://yinyue.xcu.edu.cn/' },
+      { name: '国际教育学院', url: 'https://ise.xcu.edu.cn/' },
+      { name: '继续教育学院', url: 'https://jixu.xcu.edu.cn/' },
+      { name: '弘毅书院', url: 'https://xcxyhysy.xcu.edu.cn/' },
+      { name: '博雅书院', url: 'https://xcxyboya.xcu.edu.cn/' },
+    ];
+
+    const COURSES = [
+      { name: '数据结构与算法', teacher: '王明远', loc: '弘毅楼 302', wd: 1, s: 1, e: 2, weeks: '1-16周', color: '#E3F2FD' },
+      { name: '大学英语 IV', teacher: '李晓燕', loc: '文科楼 205', wd: 1, s: 5, e: 6, weeks: '1-16周', color: '#E8F5E9' },
+      { name: '计算机网络', teacher: '赵建国', loc: '信息楼 410', wd: 2, s: 3, e: 4, weeks: '1-16周', color: '#FFF3E0' },
+      { name: '操作系统原理', teacher: '陈思源', loc: '信息楼 208', wd: 2, s: 7, e: 8, weeks: '1-15周', color: '#F3E5F5' },
+      { name: '数据库系统概论', teacher: '刘芳', loc: '弘毅楼 501', wd: 3, s: 1, e: 2, weeks: '1-16周', color: '#E0F7FA' },
+      { name: '体育 · 羽毛球', teacher: '周涛', loc: '综合体育馆', wd: 3, s: 5, e: 6, weeks: '1-16周', color: '#FCE4EC' },
+      { name: '马克思主义基本原理', teacher: '孙立群', loc: '笃行楼 104', wd: 4, s: 3, e: 4, weeks: '1-16周', color: '#EDE7F6' },
+      { name: '软件工程实践', teacher: '吴昊', loc: '实验中心 B306', wd: 4, s: 9, e: 10, weeks: '4-16周', color: '#FFFDE7' },
+      { name: '数据结构实验', teacher: '王明远', loc: '信息楼机房 2', wd: 5, s: 3, e: 4, weeks: '2-16双周', color: '#E3F2FD' },
+    ];
+
+    const GRADES = [
+      { name: '高等数学（下）', credit: '5.0', score: '92', gpa: '4.2', term: '2025-2026 第1学期' },
+      { name: '面向对象程序设计 Java', credit: '4.0', score: '95', gpa: '4.5', term: '2025-2026 第1学期' },
+      { name: '线性代数', credit: '3.0', score: '88', gpa: '3.8', term: '2025-2026 第1学期' },
+      { name: '离散数学', credit: '3.5', score: '84', gpa: '3.4', term: '2025-2026 第1学期' },
+      { name: '大学英语 III', credit: '2.5', score: '90', gpa: '4.0', term: '2025-2026 第1学期' },
+    ];
+
+    const EXAMS = [
+      { name: '数据结构与算法', time: '2026-12-22 09:00-11:00', campus: '本部校区', room: '弘毅楼 302', seat: '18', days: 10 },
+      { name: '计算机网络', time: '2026-12-25 14:30-16:30', campus: '本部校区', room: '信息楼 410', seat: '07', days: 13 },
+      { name: '操作系统原理', time: '2026-12-29 09:00-11:00', campus: '本部校区', room: '笃行楼 201', seat: '32', days: 17 },
+    ];
+
+    const ROOMS = [
+      { name: '弘毅楼 105', building: '弘毅楼', campus: '本部校区', type: '多媒体教室', seats: '120' },
+      { name: '弘毅楼 208', building: '弘毅楼', campus: '本部校区', type: '普通教室', seats: '80' },
+      { name: '笃行楼 304', building: '笃行楼', campus: '本部校区', type: '多媒体教室', seats: '96' },
+      { name: '信息楼 201', building: '信息楼', campus: '本部校区', type: '智慧教室', seats: '64' },
+    ];
+
+    const HOMEWORKS = [
+      { course: '数据结构与算法', title: '第6章 二叉树遍历与哈夫曼编码实验报告', status: '未交', pending: true, ddl: '12-15 23:59' },
+      { course: '计算机网络', title: 'Wireshark TCP 三次握手抓包分析', status: '未交', pending: true, ddl: '12-17 22:00' },
+      { course: '大学英语 IV', title: 'Unit 5 Writing Assignment', status: '未交', pending: true, ddl: '12-19 20:00' },
+      { course: '操作系统原理', title: '进程调度算法模拟作业', status: '已批阅', pending: false, ddl: null, score: '96' },
+    ];
+
+    const NOTICES = [
+      { title: '关于本周四软件工程实验课调整至 B306 机房的通知', sender: '吴昊老师', time: '今天 08:30', read: false, content: '各位同学，因原机房设备维护，本周四晚 9-10 节软件工程实践调整至实验中心 B306，请相互转告并提前带好实验代码。' },
+      { title: '数据结构期末复习重点与答疑时间安排', sender: '王明远老师', time: '昨天 19:15', read: false, content: '期末考试重点覆盖线性表、树与图的最短路径及排序算法，本周五下午 3 点在弘毅楼 302 集中答疑。' },
+      { title: '2026-2027 学年第一学期期末选课预通知', sender: '教务通知号', time: '12-10 14:20', read: true, content: '下学期通识选修课将于第 16 周周一 12:00 开放正选，请提前登录教务系统核对培养方案。' },
+    ];
+
+    let MANUAL_PICKUPS = [
+      { id: '1', code: '12-3-4567', station: '南门菜鸟驿站', platform: '菜鸟驿站', time: '12-12 10:25', picked: false },
+      { id: '2', code: '8-2-1094', station: '西区多多驿站', platform: '拼多多', time: '12-11 16:40', picked: true },
+    ];
+
+    // ---------- 交互工具 ----------
+    function setTheme(theme, btn) {
+      document.body.setAttribute('data-theme', theme);
+      document.querySelectorAll('.theme-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+
+    function setDevice(dev, btn) {
+      const f = document.getElementById('phoneFrame');
+      f.classList.toggle('android', dev === 'android');
+      document.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+
+    function toast(msg) {
+      const el = document.getElementById('toastEl');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(window._tt);
+      window._tt = setTimeout(() => el.classList.remove('show'), 2100);
+    }
+
+    function copyText(txt) {
+      navigator.clipboard?.writeText(txt).catch(() => {});
+      toast('已复制：' + txt);
+    }
+
+    function openBarcodeModal(title, code, sub) {
+      currentModalCode = code;
+      document.getElementById('bmTitle').textContent = title;
+      document.getElementById('bmSub').textContent = sub;
+      document.getElementById('bmCode').textContent = code;
+      document.getElementById('bmSvg').innerHTML = window.renderCode128Svg(code, 118);
+      document.getElementById('barcodeModal').classList.add('open');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove('open');
+    }
+
+    function openSheet(html) {
+      document.getElementById('sheetContent').innerHTML = html;
+      document.getElementById('bottomSheet').classList.add('open');
+    }
+
+    function closeSheet() {
+      document.getElementById('bottomSheet').classList.remove('open');
+    }
+
+    function switchMainTab(idx, btn) {
+      document.querySelectorAll('.page-view').forEach((p, i) => p.classList.toggle('active', i === idx));
+      document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+
+    // ---------- 教务页渲染 ----------
+    function switchZfTab(idx, btn) {
+      zfSubIdx = idx;
+      document.querySelectorAll('#zfSubTabs .sub-tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderZfBody();
+      if (idx === 4 && newsItems.length === 0 && !newsLoading) {
+        loadLiveXcuNews();
+      }
+    }
+
+    async function loadLiveXcuNews() {
+      newsLoading = true;
+      renderZfBody();
+      try {
+        const col = XCU_COLLEGES[selectedCollegeIdx];
+        const q = new URLSearchParams({
+          channel: newsChannel,
+          collegeUrl: col.url,
+          collegeName: col.name,
+        });
+        const r = await fetch('/api/xcu-news?' + q.toString());
+        const d = await r.json();
+        if (d.ok) {
+          newsItems = d.items || [];
+        } else {
+          toast('加载失败：' + (d.message || '网络异常'));
+        }
+      } catch (e) {
+        toast('加载失败：' + e.message);
+      } finally {
+        newsLoading = false;
+        renderZfBody();
+      }
+    }
+
+    function openCollegePicker() {
+      openSheet(`
+        <div style="font-size:15.5px;font-weight:800;margin-bottom:10px">选择所在学院（许昌学院 22 院部）</div>
+        <div style="max-height:360px;overflow-y:auto">
+          ${XCU_COLLEGES.map((c, idx) => `
+            <div class="list-item" style="margin-bottom:6px;padding:9px 11px" onclick="selectCollege(${idx})">
+              <div>
+                <div class="list-title" style="font-size:13px">${c.name}</div>
+                <div class="list-sub" style="font-size:10.5px">${c.url}</div>
+              </div>
+              ${idx === selectedCollegeIdx ? '<span style="color:var(--primary);font-weight:800">✓</span>' : ''}
+            </div>`).join('')}
+        </div>
+      `);
+    }
+
+    function selectCollege(idx) {
+      selectedCollegeIdx = idx;
+      newsChannel = 'college';
+      closeSheet();
+      loadLiveXcuNews();
+    }
+
+    function renderZfBody() {
+      const el = document.getElementById('zfBody');
+      if (zfSubIdx === 0) {
+        const wds = ['一','二','三','四','五','六','日'];
+        const todayWd = 3;
+        const blocks = COURSES.map((c, idx) => {
+          const left = ((c.wd - 1) / 7) * 100;
+          const width = (1 / 7) * 100;
+          const top = (c.s - 1) * 44 + 1.5;
+          const height = (c.e - c.s + 1) * 44 - 3;
+          return `
+            <div class="course-block"
+              style="left:calc(${left}% + 1.5px);width:calc(${width}% - 3px);top:${top}px;height:${height}px;background:${c.color}"
+              onclick="showCourseDetail(${idx})">
+              <div class="cname">${c.name}</div>
+              <div class="cloc">@${c.loc}</div>
+            </div>`;
+        }).join('');
+
+        el.innerHTML = `
+          <div class="week-bar">
+            <div class="week-nav">
+              <button class="icon-btn" onclick="changeWeek(-1)">‹</button>
+              <span>第 ${currentWeek} 周</span>
+              <button class="icon-btn" onclick="changeWeek(1)">›</button>
+              <span style="font-size:11px;color:var(--text-2);font-weight:500;margin-left:4px">2026-2027 第1学期</span>
+            </div>
+            <button class="btn btn-tonal btn-sm" onclick="toast('课表已同步（9门课程）')">↻ 同步</button>
+          </div>
+          <div class="timetable-head">
+            <div></div>
+            ${wds.map((d, i) => `<div class="${i+1===todayWd?'today':''}">周${d}</div>`).join('')}
+          </div>
+          <div class="timetable-wrap">
+            <div class="sec-col">
+              ${Array.from({length:12}, (_, i) => `<div class="sec-cell">${i+1}</div>`).join('')}
+            </div>
+            <div class="grid-canvas">${blocks}</div>
+          </div>`;
+      } else if (zfSubIdx === 1) {
+        el.innerHTML = `
+          <div class="row between" style="margin-bottom:8px">
+            <button class="chip ${gradesAll?'selected':''}" onclick="gradesAll=!gradesAll;renderZfBody()">全部学期</button>
+            <button class="btn btn-tonal btn-sm" onclick="toast('已拉取最新成绩与 GPA')">↻ 查询成绩</button>
+          </div>
+          <div class="card">
+            <div class="metrics-grid">
+              <div><div class="metric-val" style="color:var(--primary)">4.028</div><div class="metric-lbl">加权 GPA</div></div>
+              <div><div class="metric-val">18.0</div><div class="metric-lbl">总学分</div></div>
+              <div><div class="metric-val">${GRADES.length}</div><div class="metric-lbl">课程数</div></div>
+              <div><div class="metric-val">0</div><div class="metric-lbl">未通过</div></div>
+            </div>
+          </div>
+          ${GRADES.map(g => `
+            <div class="list-item" onclick="toast('${g.name}：${g.score}分 / 绩点 ${g.gpa}')">
+              <div>
+                <div class="list-title">${g.name}</div>
+                <div class="list-sub">${g.term} · ${g.credit}学分 · 绩点 ${g.gpa}</div>
+              </div>
+              <div style="font-size:19px;font-weight:800;color:#0D9488">${g.score}</div>
+            </div>`).join('')}`;
+      } else if (zfSubIdx === 2) {
+        el.innerHTML = `
+          <div class="row between" style="margin-bottom:8px">
+            <span style="font-size:13px;font-weight:700">本学期考试与倒计时</span>
+            <button class="btn btn-tonal btn-sm" onclick="toast('已刷新考试安排')">↻ 刷新</button>
+          </div>
+          ${EXAMS.map(ex => `
+            <div class="list-item">
+              <div>
+                <div class="list-title">${ex.name}</div>
+                <div class="list-sub">时间：${ex.time}<br/>考场：${ex.campus} ${ex.room}（座位 ${ex.seat}）</div>
+              </div>
+              <span class="badge" style="background:${ex.days<=10?'#EA580C':'#2563EB'};color:#fff">剩 ${ex.days} 天</span>
+            </div>`).join('')}`;
+      } else if (zfSubIdx === 3) {
+        el.innerHTML = `
+          <div class="card">
+            <div class="row" style="margin-bottom:8px">
+              <select class="select"><option>第 12 周</option><option>第 13 周</option></select>
+              <select class="select"><option>周三</option><option>周四</option><option>周五</option></select>
+            </div>
+            <div class="row" style="margin-bottom:10px">
+              <select class="select"><option>第 3 节</option><option>第 1 节</option></select>
+              <select class="select"><option>第 4 节</option><option>第 2 节</option></select>
+              <select class="select"><option>全部教学楼</option><option>弘毅楼</option><option>信息楼</option></select>
+            </div>
+            <button class="btn btn-primary" style="width:100%" onclick="toast('已筛选出 ${ROOMS.length} 间空闲自习教室')">🔍 查询空闲教室</button>
+          </div>
+          ${ROOMS.map(r => `
+            <div class="list-item">
+              <div>
+                <div class="list-title">${r.name}</div>
+                <div class="list-sub">${r.campus} ${r.building} · ${r.type}</div>
+              </div>
+              <span style="font-size:12px;color:var(--text-2);font-weight:600">${r.seats}座</span>
+            </div>`).join('')}`;
+      } else if (zfSubIdx === 4) {
+        const col = XCU_COLLEGES[selectedCollegeIdx];
+        const kw = newsKeyword.trim().toLowerCase();
+        const shown = kw
+          ? newsItems.filter(a => a.title.toLowerCase().includes(kw))
+          : newsItems;
+        el.innerHTML = `
+          <div class="card" style="padding:10px 12px">
+            <div class="row between">
+              <div style="min-width:0">
+                <div class="list-title" style="font-size:13px">🏛️ ${col.name}</div>
+                <div class="list-sub" style="font-size:10.5px">已关联正方学籍院系 · 直连真实官网</div>
+              </div>
+              <button class="app-action" onclick="openCollegePicker()">切换学院</button>
+            </div>
+          </div>
+          <div class="row" style="overflow-x:auto;padding-bottom:4px;margin-bottom:8px;scrollbar-width:none">
+            <button class="chip ${newsChannel==='college'?'selected':''}" style="white-space:nowrap" onclick="newsChannel='college';loadLiveXcuNews()">本院通知</button>
+            <button class="chip ${newsChannel==='schoolNotice'?'selected':''}" style="white-space:nowrap" onclick="newsChannel='schoolNotice';loadLiveXcuNews()">学校通知通告</button>
+            <button class="chip ${newsChannel==='schoolNews'?'selected':''}" style="white-space:nowrap" onclick="newsChannel='schoolNews';loadLiveXcuNews()">校园要闻</button>
+            <button class="chip ${newsChannel==='schoolAcademic'?'selected':''}" style="white-space:nowrap" onclick="newsChannel='schoolAcademic';loadLiveXcuNews()">学术预告</button>
+          </div>
+          <div class="row" style="margin-bottom:8px">
+            <input class="input" placeholder="搜索校网/院网通知标题" value="${newsKeyword}" oninput="newsKeyword=this.value;renderZfBody()" />
+            <button class="btn btn-tonal btn-sm" style="white-space:nowrap" onclick="loadLiveXcuNews()">↻ 刷新</button>
+          </div>
+          ${newsLoading
+            ? '<div style="text-align:center;padding:30px;color:var(--text-2);font-size:12.5px">正在直连许昌学院官网拉取最新资讯...</div>'
+            : shown.length === 0
+              ? '<div style="text-align:center;padding:28px;color:var(--text-2);font-size:12.5px">暂无匹配资讯，点击刷新获取</div>'
+              : shown.slice(0, 20).map(a => `
+                <div class="list-item" onclick="window.open('${a.url}','_blank')">
+                  <div style="min-width:0">
+                    <div class="list-title" style="font-size:13px;line-height:1.4">${a.title}</div>
+                    <div class="list-sub" style="display:flex;align-items:center;gap:6px;margin-top:5px">
+                      <span class="badge" style="background:var(--primary-soft);color:var(--primary-text);padding:1px 6px;font-size:10px">${a.category || a.source}</span>
+                      <span>${a.date || a.source}</span>
+                    </div>
+                  </div>
+                  <span style="color:var(--text-2)">›</span>
+                </div>`).join('')}`;
+      } else {
+        el.innerHTML = `
+          <div class="card">
+            <div style="font-size:15px;font-weight:800;margin-bottom:6px">张轻舟 &nbsp; 202401030218</div>
+            <div class="list-sub">学院：信息工程学院<br/>专业：计算机科学与技术<br/>班级：计科2402班 · 年级：2024级</div>
+          </div>
+          <div style="font-size:13px;font-weight:700;margin:10px 0 6px">教务处公告</div>
+          <div class="list-item"><div><div class="list-title">关于2026-2027学年第一学期期末考试安排的通知</div><div class="list-sub">2026-12-09</div></div></div>
+          <div class="list-item"><div><div class="list-title">关于开展本学期学生网上评教工作的通知</div><div class="list-sub">2026-12-03</div></div></div>`;
+      }
+    }
+
+    function changeWeek(delta) {
+      currentWeek = Math.max(1, Math.min(20, currentWeek + delta));
+      renderZfBody();
+    }
+
+    function showCourseDetail(idx) {
+      const c = COURSES[idx];
+      const wds = ['一','二','三','四','五','六','日'];
+      openSheet(`
+        <div style="font-size:17px;font-weight:800;margin-bottom:10px">${c.name}</div>
+        <div class="list-sub" style="font-size:13px;line-height:1.9">
+          👤 教师：${c.teacher}<br/>
+          📍 地点：${c.loc}<br/>
+          🕒 时间：周${wds[c.wd-1]} 第${c.s}-${c.e}节<br/>
+          📅 周次：${c.weeks}
+        </div>
+        <button class="btn btn-primary" style="width:100%;margin-top:14px" onclick="closeSheet()">知道了</button>
+      `);
+    }
+
+    // ---------- 学习通页渲染 ----------
+    function switchCxTab(idx, btn) {
+      cxSubIdx = idx;
+      btn.parentElement.querySelectorAll('.sub-tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderCxBody();
+    }
+
+    function renderCxBody() {
+      const el = document.getElementById('cxBody');
+      if (cxSubIdx === 0) {
+        const list = onlyPendingHw ? HOMEWORKS.filter(h => h.pending) : HOMEWORKS;
+        el.innerHTML = `
+          <div class="row between" style="margin-bottom:8px">
+            <button class="chip ${onlyPendingHw?'selected':''}" onclick="onlyPendingHw=!onlyPendingHw;renderCxBody()">
+              仅看未完成 (${HOMEWORKS.filter(h=>h.pending).length})
+            </button>
+            <button class="btn btn-tonal btn-sm" onclick="toast('学习通作业与通知已同步')">↻ 一键同步</button>
+          </div>
+          ${list.map(h => `
+            <div class="list-item" onclick="toast('可在应用内直接查看该作业详情')">
+              <div style="min-width:0">
+                <div class="list-title">${h.title}</div>
+                <div class="list-sub">${h.course}${h.ddl ? `<br/>截止：${h.ddl}` : ''}${h.score ? ` · 得分 ${h.score}` : ''}</div>
+              </div>
+              <span class="badge" style="background:${h.pending?'#EA580C':'#E2E8F0'};color:${h.pending?'#fff':'#334155'}">${h.status}</span>
+            </div>`).join('')}`;
+      } else {
+        const kw = noticeKw.trim().toLowerCase();
+        const list = NOTICES.filter(n => (!onlyUnreadNotice || !n.read) && (!kw || n.title.toLowerCase().includes(kw) || n.sender.toLowerCase().includes(kw)));
+        el.innerHTML = `
+          <div class="row" style="margin-bottom:8px">
+            <input class="input" placeholder="搜索通知标题 / 发送人" value="${noticeKw}" oninput="noticeKw=this.value;renderCxBody()" />
+            <button class="chip ${onlyUnreadNotice?'selected':''}" style="white-space:nowrap" onclick="onlyUnreadNotice=!onlyUnreadNotice;renderCxBody()">未读</button>
+          </div>
+          ${list.map((n, idx) => `
+            <div class="list-item" onclick="showNoticeDetail(${idx})">
+              <div style="min-width:0">
+                <div class="list-title" style="display:flex;align-items:center;gap:6px">
+                  ${!n.read ? '<span class="dot" style="width:7px;height:7px;background:#2563EB"></span>' : ''}
+                  <span>${n.title}</span>
+                </div>
+                <div class="list-sub">${n.sender} · ${n.time}<br/>${n.content.slice(0, 38)}...</div>
+              </div>
+            </div>`).join('')}`;
+      }
+    }
+
+    function showNoticeDetail(idx) {
+      const n = NOTICES[idx];
+      openSheet(`
+        <div style="font-size:15.5px;font-weight:800;margin-bottom:6px">${n.title}</div>
+        <div class="list-sub" style="margin-bottom:10px">${n.sender} · ${n.time}</div>
+        <div style="font-size:13px;line-height:1.65;margin-bottom:14px">${n.content}</div>
+        <button class="btn btn-primary" style="width:100%" onclick="closeSheet()">关闭</button>
+      `);
+    }
+
+    function openCxLoginSheet() {
+      openSheet(`
+        <div style="font-size:16px;font-weight:800;margin-bottom:10px">登录超星学习通</div>
+        <input class="input" placeholder="学习通手机号" style="margin-bottom:8px" />
+        <input class="input" type="password" placeholder="密码（AES-128-CBC 本地加密）" style="margin-bottom:10px" />
+        <button class="btn btn-primary" style="width:100%;margin-bottom:12px" onclick="closeSheet();toast('手机号密码登录成功')">手机号密码登录</button>
+        <div style="border-top:1px solid var(--border);padding-top:10px;display:flex;align-items:center;justify-content:space-between">
+          <span style="font-size:12.5px;font-weight:700">方式二：学习通 App 扫码登录</span>
+          <button class="btn btn-outline btn-sm" onclick="toast('已生成官方 /createqr 扫码二维码')">生成二维码</button>
+        </div>
+      `);
+    }
+
+    // ---------- 快递与直出身份码页渲染 ----------
+    function renderParcelBody() {
+      const el = document.getElementById('parcelBody');
+      const cnCode = 'CN882604193520';
+      const pddCode = 'PDD7391504826';
+      const cnSvg = window.renderCode128Svg(cnCode, 64);
+      const pddSvg = window.renderCode128Svg(pddCode, 64);
+
+      el.innerHTML = `
+        <!-- 淘宝 / 菜鸟 -->
+        <div class="card">
+          <div class="row between">
+            <div class="row"><span style="font-size:17px">🟠</span><span style="font-size:15px;font-weight:800">淘宝 / 菜鸟身份码</span></div>
+            <button class="app-action" onclick="toast('应用内 WebView 重新登录，无需复制 Cookie')">重新登录</button>
+          </div>
+          <div class="barcode-box" onclick="openBarcodeModal('菜鸟驿站身份码','${cnCode}','官方 MTOP 直出 · 有效期约 10 分钟 · 供驿站扫码枪直扫')">
+            <div class="barcode-head">
+              <span><span class="dot" style="display:inline-block;width:8px;height:8px;background:#007AFF;margin-right:5px"></span>菜鸟驿站身份码</span>
+              <span style="font-size:11px;color:#64748B;font-weight:500">⛶ 点此放大扫码</span>
+            </div>
+            ${cnSvg}
+            <div class="barcode-code">${cnCode}</div>
+            <div class="barcode-sub">官方 MTOP 直出 · 不跳转淘宝/菜鸟 App</div>
+          </div>
+          <div style="font-size:11.5px;font-weight:700;margin-top:10px;color:var(--text-2)">待取包裹 (2)</div>
+          <div class="pkg-row">
+            <div>
+              <div class="pkg-code">取件码：12-3-4567</div>
+              <div class="list-sub">许昌学院南门菜鸟驿站 · 机械键盘青轴</div>
+            </div>
+            <button class="icon-btn" onclick="copyText('12-3-4567')">📋</button>
+          </div>
+          <div class="pkg-row">
+            <div>
+              <div class="pkg-code">取件码：04-1-8821</div>
+              <div class="list-sub">许昌学院南门菜鸟驿站 · 抽纸整箱装</div>
+            </div>
+            <button class="icon-btn" onclick="copyText('04-1-8821')">📋</button>
+          </div>
+        </div>
+
+        <!-- 拼多多 -->
+        <div class="card">
+          <div class="row between">
+            <div class="row"><span style="font-size:17px">🔴</span><span style="font-size:15px;font-weight:800">拼多多身份码</span></div>
+            <button class="app-action" onclick="toast('应用内登录拼多多自动提取凭证')">重新登录</button>
+          </div>
+          <div class="barcode-box" style="border-color:rgba(224,46,36,0.30)" onclick="openBarcodeModal('拼多多官方身份码','${pddCode}','官方接口直出 · 绑定手机 138****8000')">
+            <div class="barcode-head">
+              <span><span class="dot" style="display:inline-block;width:8px;height:8px;background:#E02E24;margin-right:5px"></span>拼多多官方身份码</span>
+              <span style="font-size:11px;color:#64748B;font-weight:500">⛶ 点此放大扫码</span>
+            </div>
+            ${pddSvg}
+            <div class="barcode-code">${pddCode}</div>
+            <div class="barcode-sub">绑定手机：138****8000 · 多多驿站直扫</div>
+          </div>
+        </div>
+
+        <!-- 京东 -->
+        <div class="card">
+          <div class="row between" style="margin-bottom:8px">
+            <div class="row"><span style="font-size:17px">🛍️</span><span style="font-size:15px;font-weight:800">京东快递与身份码</span></div>
+            <button class="app-action" onclick="toast('应用内登录京东')">重新登录</button>
+          </div>
+          <div class="row" style="flex-wrap:wrap">
+            <button class="btn btn-tonal btn-sm" onclick="openBarcodeModal('京东取件身份码','JD6092837410','应用内无感直显 · 不跳转京东 App')">应用内直显京东身份码</button>
+            <button class="btn btn-outline btn-sm" onclick="toast('应用内打开京东待取包裹列表')">应用内查京东包裹</button>
+          </div>
+        </div>
+
+        <!-- 短信识别 -->
+        <div class="card">
+          <div style="font-size:14px;font-weight:800;margin-bottom:8px">取件短信智能识别 & 备忘</div>
+          <textarea id="smsInput" class="input" rows="2" placeholder="粘贴菜鸟/拼多多/京东/丰巢取件短信..."></textarea>
+          <div class="row" style="margin-top:8px">
+            <button class="btn btn-outline btn-sm" style="flex:1" onclick="fillDemoSms()">填入示例短信</button>
+            <button class="btn btn-primary btn-sm" style="flex:1" onclick="parseSmsNow()">✨ 识别并保存</button>
+          </div>
+          <div style="margin-top:10px">
+            ${MANUAL_PICKUPS.map(p => `
+              <div class="pkg-row">
+                <div class="row" style="min-width:0">
+                  <input type="checkbox" ${p.picked?'checked':''} onchange="toggleManual('${p.id}')" />
+                  <div>
+                    <div style="font-size:14px;font-weight:800;text-decoration:${p.picked?'line-through':'none'};opacity:${p.picked?0.5:1}">${p.code}</div>
+                    <div class="list-sub">${p.station} · ${p.platform} · ${p.time}</div>
+                  </div>
+                </div>
+                <button class="icon-btn" onclick="copyText('${p.code}')">📋</button>
+              </div>`).join('')}
+          </div>
+        </div>`;
+    }
+
+    function fillDemoSms() {
+      document.getElementById('smsInput').value = '【菜鸟驿站】您的中通包裹已到达许昌学院东门菜鸟驿站，请凭取件码21-5-9083尽快取件。';
+    }
+
+    function parseSmsNow() {
+      const raw = (document.getElementById('smsInput')?.value || '').trim();
+      if (!raw) return toast('请先输入或点「填入示例短信」');
+      const m = raw.match(/(?:取件码|取货码|提货码|验证码|凭码|凭)[：:\s为是]*([A-Za-z0-9]{1,4}(?:-[A-Za-z0-9]{1,5}){1,3}|[A-Za-z0-9]{4,10})/) || raw.match(/\b([A-Za-z0-9]{1,3}-[0-9]{1,4}-[0-9]{1,5})\b/);
+      if (!m) return toast('未识别到取件码');
+      const station = (raw.match(/(?:到达|已到|至|到|位于)([^\s，。,.!！]{2,18}(?:驿站|快递柜|菜鸟|自提点|超市|丰巢))/) || [])[1] || '校园驿站';
+      MANUAL_PICKUPS.unshift({ id: String(Date.now()), code: m[1], station, platform: '短信识别', time: '刚刚', picked: false });
+      renderParcelBody();
+      toast('已识别取件码 ' + m[1]);
+    }
+
+    function toggleManual(id) {
+      MANUAL_PICKUPS = MANUAL_PICKUPS.map(p => p.id === id ? {...p, picked: !p.picked} : p);
+      renderParcelBody();
+    }
+
+    // 初始渲染
+    renderZfBody();
+    renderCxBody();
+    renderParcelBody();
+  </script>
+</body>
+</html>

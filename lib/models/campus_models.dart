@@ -275,6 +275,39 @@ class AcademicNewsItem {
       );
 }
 
+/// 许昌学院官网与各二级学院官网资讯条目
+class PortalArticle {
+  final String title;
+  final String date;
+  final String url;
+  final String source;
+  final String category;
+
+  const PortalArticle({
+    required this.title,
+    required this.date,
+    required this.url,
+    required this.source,
+    this.category = '',
+  });
+
+  Map<String, dynamic> toJson() => {
+        'title': title,
+        'date': date,
+        'url': url,
+        'source': source,
+        'category': category,
+      };
+
+  factory PortalArticle.fromJson(Map<String, dynamic> json) => PortalArticle(
+        title: (json['title'] ?? '').toString(),
+        date: (json['date'] ?? '').toString(),
+        url: (json['url'] ?? '').toString(),
+        source: (json['source'] ?? '').toString(),
+        category: (json['category'] ?? '').toString(),
+      );
+}
+
 class ChaoxingProfile {
   final String name;
   final String school;

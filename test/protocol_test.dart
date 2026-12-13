@@ -5,6 +5,7 @@ import 'package:qingzhou_campus/core/cookie_jar.dart';
 import 'package:qingzhou_campus/core/crypto_utils.dart';
 import 'package:qingzhou_campus/main.dart';
 import 'package:qingzhou_campus/services/parcel_service.dart';
+import 'package:qingzhou_campus/services/xcu_news_service.dart';
 import 'package:qingzhou_campus/services/zhengfang_service.dart';
 import 'package:qingzhou_campus/state/app_store.dart';
 import 'package:qingzhou_campus/widgets/code128_widget.dart';
@@ -63,6 +64,33 @@ void main() {
     expect(codes!.first, 104);
     expect(codes.last, 106);
     expect(codes.length, 'QZ123456'.length + 3);
+  });
+
+  test('XcuNewsService matches college names and parses VSB notice HTML', () {
+    final col = XcuNewsService.matchCollegeByName('信息工程学院');
+    expect(col, isNotNull);
+    expect(col!.url, 'https://xxgcxy.xcu.edu.cn/');
+
+    const sampleHtml = '''
+      <ul>
+        <li>
+          <a href="info/1042/203248.htm" title="关于举办数字文献资源宣传推广系列活动的通知">
+            <span>30</span><span>2026-11</span>
+            关于举办数字文献资源宣传推广系列活动的通知
+          </a>
+        </li>
+      </ul>
+    ''';
+    final articles = XcuNewsService.parseArticles(
+      sampleHtml,
+      'https://www.xcu.edu.cn/tztg.htm',
+      source: '许昌学院官网',
+      category: '通知通告',
+    );
+    expect(articles.length, 1);
+    expect(articles.first.title, '关于举办数字文献资源宣传推广系列活动的通知');
+    expect(articles.first.date, '2026-11-30');
+    expect(articles.first.url, 'https://www.xcu.edu.cn/info/1042/203248.htm');
   });
 
   testWidgets('QingzhouCampusApp renders 4-tab shell cleanly', (tester) async {
