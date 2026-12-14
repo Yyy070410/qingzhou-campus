@@ -20,11 +20,14 @@ class CourseItem {
   final String teacher;
   final String location;
   final int weekday; // 1..7
-  final int startSection; // 1..12
-  final int endSection; // 1..12
+  final int startSection; // 1..14
+  final int endSection; // 1..14
   final List<int> weeks;
   final String weeksRaw;
   final String jcRaw;
+  final bool isCustom;
+  final int? colorValue;
+  final String note;
 
   const CourseItem({
     required this.id,
@@ -37,9 +40,90 @@ class CourseItem {
     required this.weeks,
     this.weeksRaw = '',
     this.jcRaw = '',
+    this.isCustom = false,
+    this.colorValue,
+    this.note = '',
   });
 
   bool isInWeek(int week) => weeks.isEmpty || weeks.contains(week);
+
+  /// 将周次列表格式化为简洁可读文本（如 "1-16周"、"1-15周(单)"、"2,5-8周"）
+  static String formatWeeksLabel(List<int> rawWeeks) {
+    if (rawWeeks.isEmpty) return '全部周';
+    final sorted = rawWeeks.toSet().toList()..sort();
+    if (sorted.length == 1) return '第${sorted.first}周';
+
+    final first = sorted.first;
+    final last = sorted.last;
+    // 检测连续区间 / 连续单周 / 连续双周
+    if (sorted.length == last - first + 1) {
+      return '$first-$last周';
+    }
+    final allOdd = sorted.every((w) => w.isOdd);
+    final allEven = sorted.every((w) => w.isEven);
+    if ((allOdd || allEven) && sorted.length >= 3) {
+      var stepTwo = true;
+      for (var i = 1; i < sorted.length; i++) {
+        if (sorted[i] - sorted[i - 1] != 2) {
+          stepTwo = false;
+          break;
+        }
+      }
+      if (stepTwo) {
+        return '$first-$last周(${allOdd ? "单" : "双"})';
+      }
+    }
+
+    // 分段压缩
+    final parts = <String>[];
+    var segStart = sorted.first;
+    var prev = sorted.first;
+    for (var i = 1; i < sorted.length; i++) {
+      final cur = sorted[i];
+      if (cur == prev + 1) {
+        prev = cur;
+      } else {
+        parts.add(segStart == prev ? '$segStart' : '$segStart-$prev');
+        segStart = cur;
+        prev = cur;
+      }
+    }
+    parts.add(segStart == prev ? '$segStart' : '$segStart-$prev');
+    return '${parts.join(",")}周';
+  }
+
+  CourseItem copyWith({
+    String? id,
+    String? name,
+    String? teacher,
+    String? location,
+    int? weekday,
+    int? startSection,
+    int? endSection,
+    List<int>? weeks,
+    String? weeksRaw,
+    String? jcRaw,
+    bool? isCustom,
+    int? colorValue,
+    bool clearColor = false,
+    String? note,
+  }) {
+    return CourseItem(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      teacher: teacher ?? this.teacher,
+      location: location ?? this.location,
+      weekday: weekday ?? this.weekday,
+      startSection: startSection ?? this.startSection,
+      endSection: endSection ?? this.endSection,
+      weeks: weeks ?? this.weeks,
+      weeksRaw: weeksRaw ?? this.weeksRaw,
+      jcRaw: jcRaw ?? this.jcRaw,
+      isCustom: isCustom ?? this.isCustom,
+      colorValue: clearColor ? null : (colorValue ?? this.colorValue),
+      note: note ?? this.note,
+    );
+  }
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -52,6 +136,9 @@ class CourseItem {
         'weeks': weeks,
         'weeksRaw': weeksRaw,
         'jcRaw': jcRaw,
+        'isCustom': isCustom,
+        'colorValue': colorValue,
+        'note': note,
       };
 
   factory CourseItem.fromJson(Map<String, dynamic> json) {
@@ -63,19 +150,110 @@ class CourseItem {
         if (v != null) parsedWeeks.add(v);
       }
     }
+    final sSec =
+        (int.tryParse((json['startSection'] ?? 1).toString()) ?? 1).clamp(1, 14);
+    final eSec =
+        (int.tryParse((json['endSection'] ?? sSec).toString()) ?? sSec)
+            .clamp(sSec, 14);
+    final rawColor = json['colorValue'];
+    final parsedColor =
+        rawColor == null ? null : int.tryParse(rawColor.toString());
     return CourseItem(
       id: (json['id'] ?? '').toString(),
       name: (json['name'] ?? '').toString(),
       teacher: (json['teacher'] ?? '').toString(),
       location: (json['location'] ?? '').toString(),
       weekday: (int.tryParse((json['weekday'] ?? 1).toString()) ?? 1).clamp(1, 7),
-      startSection:
-          (int.tryParse((json['startSection'] ?? 1).toString()) ?? 1).clamp(1, 12),
-      endSection:
-          (int.tryParse((json['endSection'] ?? 2).toString()) ?? 2).clamp(1, 12),
+      startSection: sSec,
+      endSection: eSec,
       weeks: parsedWeeks,
       weeksRaw: (json['weeksRaw'] ?? '').toString(),
       jcRaw: (json['jcRaw'] ?? '').toString(),
+      isCustom: json['isCustom'] == true,
+      colorValue: parsedColor,
+      note: (json['note'] ?? '').toString(),
+    );
+  }
+}
+
+/// 独立课表本（支持多课表切换、自定义总周数/节次数/周末显示及导入导出分享）
+class ScheduleTable {
+  final String id;
+  final String name;
+  final String semesterLabel;
+  final int totalWeeks; // 12..30
+  final int maxSections; // 8..14
+  final bool showWeekend;
+  final bool showNonCurrentWeek;
+  final List<CourseItem> courses;
+
+  const ScheduleTable({
+    required this.id,
+    required this.name,
+    this.semesterLabel = '',
+    this.totalWeeks = 20,
+    this.maxSections = 12,
+    this.showWeekend = true,
+    this.showNonCurrentWeek = false,
+    this.courses = const [],
+  });
+
+  ScheduleTable copyWith({
+    String? id,
+    String? name,
+    String? semesterLabel,
+    int? totalWeeks,
+    int? maxSections,
+    bool? showWeekend,
+    bool? showNonCurrentWeek,
+    List<CourseItem>? courses,
+  }) {
+    return ScheduleTable(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      semesterLabel: semesterLabel ?? this.semesterLabel,
+      totalWeeks: (totalWeeks ?? this.totalWeeks).clamp(12, 30),
+      maxSections: (maxSections ?? this.maxSections).clamp(8, 14),
+      showWeekend: showWeekend ?? this.showWeekend,
+      showNonCurrentWeek: showNonCurrentWeek ?? this.showNonCurrentWeek,
+      courses: courses ?? this.courses,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'semesterLabel': semesterLabel,
+        'totalWeeks': totalWeeks,
+        'maxSections': maxSections,
+        'showWeekend': showWeekend,
+        'showNonCurrentWeek': showNonCurrentWeek,
+        'courses': courses.map((c) => c.toJson()).toList(),
+      };
+
+  factory ScheduleTable.fromJson(Map<String, dynamic> json) {
+    final rawList = json['courses'];
+    final parsedCourses = <CourseItem>[];
+    if (rawList is List) {
+      for (final item in rawList) {
+        if (item is Map) {
+          parsedCourses.add(
+            CourseItem.fromJson(Map<String, dynamic>.from(item)),
+          );
+        }
+      }
+    }
+    return ScheduleTable(
+      id: (json['id'] ?? 'default').toString(),
+      name: (json['name'] ?? '我的课表').toString(),
+      semesterLabel: (json['semesterLabel'] ?? '').toString(),
+      totalWeeks:
+          (int.tryParse((json['totalWeeks'] ?? 20).toString()) ?? 20).clamp(12, 30),
+      maxSections:
+          (int.tryParse((json['maxSections'] ?? 12).toString()) ?? 12).clamp(8, 14),
+      showWeekend: json['showWeekend'] != false,
+      showNonCurrentWeek: json['showNonCurrentWeek'] == true,
+      courses: parsedCourses,
     );
   }
 }

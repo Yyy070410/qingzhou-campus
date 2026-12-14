@@ -720,10 +720,10 @@
 
     <div class="quick-tips">
       <b>可点击体验的真实交互：</b><br/>
-      • <b>教务</b>：周课表、成绩/GPA、考试、空教室、<b>学院资讯（直连许昌学院官网 + 22 个二级学院真实通知）</b><br/>
+      • <b>自定义课表</b>：<b>点击课表空白格子直接加课</b>、选颜色/周次/备注、编辑或删除任意课程、多课表切换与隐藏周末<br/>
+      • <b>教务与资讯</b>：成绩/GPA、考试、空教室、<b>学院资讯（直连许昌学院官网 + 22 个二级学院真实通知）</b><br/>
       • <b>学习通</b>：筛未完成作业、搜索通知、点开通知正文、点「登录」看扫码抽屉<br/>
-      • <b>快递/码</b>：<b>点击条形码全屏白底放大</b>、复制取件码、测试短信一键识别<br/>
-      • <b>设置</b>：查看教务网址、周次推算与各平台本地安全凭证状态
+      • <b>快递/码</b>：<b>点击条形码全屏白底放大</b>、复制取件码、测试短信一键识别
     </div>
   </aside>
 
@@ -921,17 +921,36 @@
       { name: '博雅书院', url: 'https://xcxyboya.xcu.edu.cn/' },
     ];
 
-    const COURSES = [
-      { name: '数据结构与算法', teacher: '王明远', loc: '弘毅楼 302', wd: 1, s: 1, e: 2, weeks: '1-16周', color: '#E3F2FD' },
-      { name: '大学英语 IV', teacher: '李晓燕', loc: '文科楼 205', wd: 1, s: 5, e: 6, weeks: '1-16周', color: '#E8F5E9' },
-      { name: '计算机网络', teacher: '赵建国', loc: '信息楼 410', wd: 2, s: 3, e: 4, weeks: '1-16周', color: '#FFF3E0' },
-      { name: '操作系统原理', teacher: '陈思源', loc: '信息楼 208', wd: 2, s: 7, e: 8, weeks: '1-15周', color: '#F3E5F5' },
-      { name: '数据库系统概论', teacher: '刘芳', loc: '弘毅楼 501', wd: 3, s: 1, e: 2, weeks: '1-16周', color: '#E0F7FA' },
-      { name: '体育 · 羽毛球', teacher: '周涛', loc: '综合体育馆', wd: 3, s: 5, e: 6, weeks: '1-16周', color: '#FCE4EC' },
-      { name: '马克思主义基本原理', teacher: '孙立群', loc: '笃行楼 104', wd: 4, s: 3, e: 4, weeks: '1-16周', color: '#EDE7F6' },
-      { name: '软件工程实践', teacher: '吴昊', loc: '实验中心 B306', wd: 4, s: 9, e: 10, weeks: '4-16周', color: '#FFFDE7' },
-      { name: '数据结构实验', teacher: '王明远', loc: '信息楼机房 2', wd: 5, s: 3, e: 4, weeks: '2-16双周', color: '#E3F2FD' },
+    const PALETTE = ['#E3F2FD','#E8F5E9','#FFF3E0','#F3E5F5','#E0F7FA','#FCE4EC','#EDE7F6','#FFFDE7'];
+    let SCHEDULES = [
+      {
+        id: 'default',
+        name: '我的课表',
+        showWeekend: true,
+        courses: [
+          { id: 'c1', name: '数据结构与算法', teacher: '王明远', loc: '弘毅楼 302', wd: 1, s: 1, e: 2, weeks: '1-16周', color: '#E3F2FD', custom: false, note: '' },
+          { id: 'c2', name: '大学英语 IV', teacher: '李晓燕', loc: '文科楼 205', wd: 1, s: 5, e: 6, weeks: '1-16周', color: '#E8F5E9', custom: false, note: '' },
+          { id: 'c3', name: '计算机网络', teacher: '赵建国', loc: '信息楼 410', wd: 2, s: 3, e: 4, weeks: '1-16周', color: '#FFF3E0', custom: false, note: '' },
+          { id: 'c4', name: '操作系统原理', teacher: '陈思源', loc: '信息楼 208', wd: 2, s: 7, e: 8, weeks: '1-15周', color: '#F3E5F5', custom: false, note: '' },
+          { id: 'c5', name: '数据库系统概论', teacher: '刘芳', loc: '弘毅楼 501', wd: 3, s: 1, e: 2, weeks: '1-16周', color: '#E0F7FA', custom: false, note: '' },
+          { id: 'c6', name: '体育 · 羽毛球', teacher: '周涛', loc: '综合体育馆', wd: 3, s: 5, e: 6, weeks: '1-16周', color: '#FCE4EC', custom: false, note: '' },
+          { id: 'c7', name: '马克思主义基本原理', teacher: '孙立群', loc: '笃行楼 104', wd: 4, s: 3, e: 4, weeks: '1-16周', color: '#EDE7F6', custom: false, note: '' },
+          { id: 'c8', name: '软件工程实践', teacher: '吴昊', loc: '实验中心 B306', wd: 4, s: 9, e: 10, weeks: '4-16周', color: '#FFFDE7', custom: false, note: '' },
+          { id: 'c9', name: '考研数学自习', teacher: '自排计划', loc: '图书馆 4F', wd: 5, s: 7, e: 8, weeks: '1-20周', color: '#E8F5E9', custom: true, note: '刷真题卷一' },
+        ]
+      },
+      {
+        id: 'plan2',
+        name: '冲刺复习表',
+        showWeekend: true,
+        courses: [
+          { id: 'p1', name: '英语真题阅读', teacher: '自习', loc: '弘毅楼 105', wd: 1, s: 1, e: 4, weeks: '1-20周', color: '#E3F2FD', custom: true, note: '每天两篇精读' },
+          { id: 'p2', name: '408 专业课刷题', teacher: '自习', loc: '图书馆 302', wd: 3, s: 5, e: 8, weeks: '1-20周', color: '#FFF3E0', custom: true, note: '数据结构+计网' },
+        ]
+      }
     ];
+    let activeSchIdx = 0;
+    let pickedEditorColor = PALETTE[0];
 
     const GRADES = [
       { name: '高等数学（下）', credit: '5.0', score: '92', gpa: '4.2', term: '2025-2026 第1学期' },
@@ -1089,33 +1108,44 @@
     function renderZfBody() {
       const el = document.getElementById('zfBody');
       if (zfSubIdx === 0) {
-        const wds = ['一','二','三','四','五','六','日'];
+        const sch = SCHEDULES[activeSchIdx];
+        const daysCount = sch.showWeekend ? 7 : 5;
+        const wds = ['一','二','三','四','五','六','日'].slice(0, daysCount);
         const todayWd = 3;
-        const blocks = COURSES.map((c, idx) => {
-          const left = ((c.wd - 1) / 7) * 100;
-          const width = (1 / 7) * 100;
-          const top = (c.s - 1) * 44 + 1.5;
-          const height = (c.e - c.s + 1) * 44 - 3;
-          return `
-            <div class="course-block"
-              style="left:calc(${left}% + 1.5px);width:calc(${width}% - 3px);top:${top}px;height:${height}px;background:${c.color}"
-              onclick="showCourseDetail(${idx})">
-              <div class="cname">${c.name}</div>
-              <div class="cloc">@${c.loc}</div>
-            </div>`;
-        }).join('');
+        const blocks = sch.courses
+          .map((c, idx) => ({ c, idx }))
+          .filter(x => x.c.wd <= daysCount)
+          .map(({ c, idx }) => {
+            const left = ((c.wd - 1) / daysCount) * 100;
+            const width = (1 / daysCount) * 100;
+            const top = (c.s - 1) * 44 + 1.5;
+            const height = (c.e - c.s + 1) * 44 - 3;
+            const border = c.custom ? 'border:1px solid rgba(37,99,235,0.38);' : '';
+            return `
+              <div class="course-block"
+                style="left:calc(${left}% + 1.5px);width:calc(${width}% - 3px);top:${top}px;height:${height}px;background:${c.color};${border}"
+                onclick="event.stopPropagation();showCourseDetail(${idx})">
+                <div class="cname">${c.name}</div>
+                <div class="cloc">@${c.loc || '未填地点'}</div>
+              </div>`;
+          }).join('');
 
         el.innerHTML = `
           <div class="week-bar">
-            <div class="week-nav">
+            <div class="row" style="gap:4px">
+              <button class="btn btn-tonal btn-sm" style="border-radius:8px;padding:5px 8px" onclick="openScheduleManager()">
+                ${sch.name} ▾
+              </button>
               <button class="icon-btn" onclick="changeWeek(-1)">‹</button>
-              <span>第 ${currentWeek} 周</span>
+              <span style="font-size:13.5px;font-weight:700">第 ${currentWeek} 周</span>
               <button class="icon-btn" onclick="changeWeek(1)">›</button>
-              <span style="font-size:11px;color:var(--text-2);font-weight:500;margin-left:4px">2026-2027 第1学期</span>
             </div>
-            <button class="btn btn-tonal btn-sm" onclick="toast('课表已同步（9门课程）')">↻ 同步</button>
+            <div class="row" style="gap:5px">
+              <button class="btn btn-tonal btn-sm" title="添加自定义课程" onclick="openCourseEditor(-1, 1, 1)">＋</button>
+              <button class="btn btn-outline btn-sm" title="同步教务并保留自定义课" onclick="toast('已同步正方课表（自动保留自定义课程）')">↻</button>
+            </div>
           </div>
-          <div class="timetable-head">
+          <div class="timetable-head" style="grid-template-columns: 24px repeat(${daysCount}, 1fr)">
             <div></div>
             ${wds.map((d, i) => `<div class="${i+1===todayWd?'today':''}">周${d}</div>`).join('')}
           </div>
@@ -1123,7 +1153,7 @@
             <div class="sec-col">
               ${Array.from({length:12}, (_, i) => `<div class="sec-cell">${i+1}</div>`).join('')}
             </div>
-            <div class="grid-canvas">${blocks}</div>
+            <div class="grid-canvas" onclick="handleGridClick(event, ${daysCount})">${blocks}</div>
           </div>`;
       } else if (zfSubIdx === 1) {
         el.innerHTML = `
@@ -1241,19 +1271,157 @@
       renderZfBody();
     }
 
+    function handleGridClick(ev, daysCount) {
+      const rect = ev.currentTarget.getBoundingClientRect();
+      const wd = Math.max(1, Math.min(daysCount, Math.floor(((ev.clientX - rect.left) / rect.width) * daysCount) + 1));
+      const sec = Math.max(1, Math.min(12, Math.floor((ev.clientY - rect.top) / 44) + 1));
+      openCourseEditor(-1, wd, sec);
+    }
+
     function showCourseDetail(idx) {
-      const c = COURSES[idx];
+      const sch = SCHEDULES[activeSchIdx];
+      const c = sch.courses[idx];
       const wds = ['一','二','三','四','五','六','日'];
       openSheet(`
-        <div style="font-size:17px;font-weight:800;margin-bottom:10px">${c.name}</div>
-        <div class="list-sub" style="font-size:13px;line-height:1.9">
-          👤 教师：${c.teacher}<br/>
-          📍 地点：${c.loc}<br/>
-          🕒 时间：周${wds[c.wd-1]} 第${c.s}-${c.e}节<br/>
-          📅 周次：${c.weeks}
+        <div class="row between" style="margin-bottom:10px">
+          <div style="font-size:17px;font-weight:800">${c.name}</div>
+          <span class="badge" style="background:var(--primary-soft);color:var(--primary-text)">${c.custom ? '自定义' : '教务导入'}</span>
         </div>
-        <button class="btn btn-primary" style="width:100%;margin-top:14px" onclick="closeSheet()">知道了</button>
+        <div class="list-sub" style="font-size:13px;line-height:1.9">
+          👤 教师：${c.teacher || '—'}<br/>
+          📍 地点：${c.loc || '—'}<br/>
+          🕒 时间：周${wds[c.wd-1]} 第${c.s}-${c.e}节<br/>
+          📅 周次：${c.weeks || '1-16周'}
+          ${c.note ? `<br/>📝 备注：${c.note}` : ''}
+        </div>
+        <div class="row" style="margin-top:14px">
+          <button class="btn btn-outline" style="color:#DC2626" onclick="deleteCourse(${idx})">删除</button>
+          <button class="btn btn-primary" style="flex:1" onclick="openCourseEditor(${idx})">编辑课程</button>
+        </div>
       `);
+    }
+
+    function deleteCourse(idx) {
+      const sch = SCHEDULES[activeSchIdx];
+      const removed = sch.courses.splice(idx, 1)[0];
+      closeSheet();
+      renderZfBody();
+      toast('已删除：' + (removed?.name || '课程'));
+    }
+
+    function openCourseEditor(editIdx = -1, initWd = 1, initSec = 1) {
+      const sch = SCHEDULES[activeSchIdx];
+      const existing = editIdx >= 0 ? sch.courses[editIdx] : null;
+      pickedEditorColor = existing?.color || PALETTE[(Date.now()) % PALETTE.length];
+      const wd = existing ? existing.wd : initWd;
+      const s = existing ? existing.s : initSec;
+      const e = existing ? existing.e : Math.min(12, initSec + 1);
+      const weeks = existing ? existing.weeks : '1-16周';
+      const wds = ['周一','周二','周三','周四','周五','周六','周日'];
+
+      openSheet(`
+        <div class="row between" style="margin-bottom:10px">
+          <div style="font-size:16px;font-weight:800">${existing ? '编辑课程' : '添加自定义课程'}</div>
+          <button class="btn btn-primary btn-sm" onclick="saveCourseFromEditor(${editIdx})">保存</button>
+        </div>
+        <input id="edName" class="input" placeholder="课程 / 事项名称 *" value="${existing?.name || ''}" style="margin-bottom:8px" />
+        <div class="row" style="margin-bottom:8px">
+          <input id="edLoc" class="input" placeholder="地点（如 弘毅楼 302）" value="${existing?.loc || ''}" />
+          <input id="edTeacher" class="input" placeholder="教师 / 负责人" value="${existing?.teacher || ''}" />
+        </div>
+        <div class="row" style="margin-bottom:8px">
+          <select id="edWd" class="select">${wds.map((n,i)=>`<option value="${i+1}" ${i+1===wd?'selected':''}>${n}</option>`).join('')}</select>
+          <select id="edStart" class="select">${Array.from({length:12},(_,i)=>`<option value="${i+1}" ${i+1===s?'selected':''}>第${i+1}节</option>`).join('')}</select>
+          <select id="edEnd" class="select">${Array.from({length:12},(_,i)=>`<option value="${i+1}" ${i+1===e?'selected':''}>至${i+1}节</option>`).join('')}</select>
+        </div>
+        <input id="edWeeks" class="input" placeholder="上课周次（如 1-16周 / 1-15单周）" value="${weeks}" style="margin-bottom:8px" />
+        <div class="row" style="margin-bottom:8px;gap:6px;flex-wrap:wrap" id="edColorRow">
+          ${PALETTE.map(hex => `
+            <span onclick="pickColor('${hex}', this)" style="width:26px;height:26px;border-radius:50%;background:${hex};cursor:pointer;display:inline-block;border:${hex===pickedEditorColor?'2.5px solid var(--primary)':'1px solid rgba(0,0,0,0.12)'}"></span>
+          `).join('')}
+        </div>
+        <input id="edNote" class="input" placeholder="备注（选填，如 带实验报告 / 线上会议号）" value="${existing?.note || ''}" />
+      `);
+    }
+
+    function pickColor(hex, el) {
+      pickedEditorColor = hex;
+      el.parentElement.querySelectorAll('span').forEach(s => s.style.border = '1px solid rgba(0,0,0,0.12)');
+      el.style.border = '2.5px solid var(--primary)';
+    }
+
+    function saveCourseFromEditor(editIdx) {
+      const name = (document.getElementById('edName')?.value || '').trim();
+      if (!name) return toast('请填写课程名称');
+      const s = Number(document.getElementById('edStart').value);
+      const e = Math.max(s, Number(document.getElementById('edEnd').value));
+      const item = {
+        id: 'c_' + Date.now(),
+        name,
+        loc: (document.getElementById('edLoc')?.value || '').trim(),
+        teacher: (document.getElementById('edTeacher')?.value || '').trim(),
+        wd: Number(document.getElementById('edWd').value),
+        s,
+        e,
+        weeks: (document.getElementById('edWeeks')?.value || '1-16周').trim(),
+        color: pickedEditorColor,
+        custom: true,
+        note: (document.getElementById('edNote')?.value || '').trim(),
+      };
+      const sch = SCHEDULES[activeSchIdx];
+      if (editIdx >= 0) sch.courses[editIdx] = item;
+      else sch.courses.push(item);
+      closeSheet();
+      renderZfBody();
+      toast(editIdx >= 0 ? '已更新课程' : '已添加自定义课程：' + name);
+    }
+
+    function openScheduleManager() {
+      const sch = SCHEDULES[activeSchIdx];
+      openSheet(`
+        <div class="row between" style="margin-bottom:10px">
+          <div style="font-size:16px;font-weight:800">自定义课表管理</div>
+          <button class="btn btn-tonal btn-sm" onclick="createNewSchedule()">＋ 新建课表</button>
+        </div>
+        ${SCHEDULES.map((s, idx) => `
+          <div class="list-item" style="margin-bottom:6px;padding:9px 12px" onclick="activeSchIdx=${idx};closeSheet();renderZfBody();toast('已切换至：'+SCHEDULES[${idx}].name)">
+            <div>
+              <div class="list-title">${s.name}</div>
+              <div class="list-sub">${s.courses.length} 门课程 · 共 20 周</div>
+            </div>
+            ${idx === activeSchIdx ? '<span style="color:var(--primary);font-weight:800">当前 ✓</span>' : ''}
+          </div>
+        `).join('')}
+        <div class="list-item" style="margin-top:8px" onclick="SCHEDULES[activeSchIdx].showWeekend=!SCHEDULES[activeSchIdx].showWeekend;openScheduleManager();renderZfBody()">
+          <div class="list-title">显示周末（周六 / 周日）</div>
+          <span style="color:var(--primary);font-weight:700">${sch.showWeekend ? '已开启' : '已隐藏'}</span>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button class="btn btn-outline btn-sm" style="flex:1" onclick="copyText(JSON.stringify(SCHEDULES[activeSchIdx]));closeSheet()">导出分享码</button>
+          <button class="btn btn-outline btn-sm" style="flex:1" onclick="duplicateCurrentSchedule()">复制当前课表</button>
+        </div>
+      `);
+    }
+
+    function createNewSchedule() {
+      const name = '自定义课表 ' + (SCHEDULES.length + 1);
+      SCHEDULES.push({ id: 'sch_' + Date.now(), name, showWeekend: true, courses: [] });
+      activeSchIdx = SCHEDULES.length - 1;
+      closeSheet();
+      renderZfBody();
+      toast('已新建空白课表：' + name + '（点击任意空白格排课）');
+    }
+
+    function duplicateCurrentSchedule() {
+      const cur = SCHEDULES[activeSchIdx];
+      const copy = JSON.parse(JSON.stringify(cur));
+      copy.id = 'sch_' + Date.now();
+      copy.name = cur.name + '（副本）';
+      SCHEDULES.push(copy);
+      activeSchIdx = SCHEDULES.length - 1;
+      closeSheet();
+      renderZfBody();
+      toast('已复制为：' + copy.name);
     }
 
     // ---------- 学习通页渲染 ----------

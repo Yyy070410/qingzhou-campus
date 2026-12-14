@@ -16,6 +16,8 @@ class AppStore extends ChangeNotifier {
   static const _kTermStart = 'qz_term_start';
   static const _kCourses = 'qz_courses';
   static const _kSemesterLabel = 'qz_semester_label';
+  static const _kSchedules = 'qz_schedules_v2';
+  static const _kActiveScheduleId = 'qz_active_schedule_id';
   static const _kGrades = 'qz_grades';
   static const _kGradeSummary = 'qz_grade_summary';
   static const _kExams = 'qz_exams';
@@ -43,15 +45,17 @@ class AppStore extends ChangeNotifier {
   final FlutterSecureStorage _secure = const FlutterSecureStorage();
   SharedPreferences? _prefs;
 
-  // 正方状态
+  // 正方与自定义多课表状态
   String jwxtUrl = defaultXcuJwxtUrl;
   DateTime semesterStartDate = _defaultSemesterStart();
-  String semesterLabel = '';
+  List<ScheduleTable> schedules = [
+    const ScheduleTable(id: 'default', name: '我的课表'),
+  ];
+  String activeScheduleId = 'default';
   List<SelectOption> xnmOptions = [];
   List<SelectOption> xqmOptions = [];
   String selectedXnm = '';
   String selectedXqm = '';
-  List<CourseItem> courses = [];
   GradeSummary gradeSummary = const GradeSummary();
   List<GradeItem> grades = [];
   List<ExamItem> exams = [];
@@ -83,9 +87,24 @@ class AppStore extends ChangeNotifier {
         : DateTime(now.year, 2, 24);
   }
 
+  ScheduleTable get activeSchedule {
+    if (schedules.isEmpty) {
+      schedules = [const ScheduleTable(id: 'default', name: '我的课表')];
+    }
+    return schedules.firstWhere(
+      (s) => s.id == activeScheduleId,
+      orElse: () => schedules.first,
+    );
+  }
+
+  List<CourseItem> get courses => activeSchedule.courses;
+
+  String get semesterLabel => activeSchedule.semesterLabel;
+
   int get currentWeek {
+    final maxW = activeSchedule.totalWeeks;
     final diff = DateTime.now().difference(semesterStartDate).inDays;
-    return ((diff ~/ 7) + 1).clamp(1, 20);
+    return ((diff ~/ 7) + 1).clamp(1, maxW);
   }
 
   /// 安全初始化：任何异常均兜底，保证绝不阻塞进入 runApp
@@ -101,8 +120,30 @@ class AppStore extends ChangeNotifier {
         if (parsed != null) semesterStartDate = parsed;
       }
 
-      semesterLabel = _prefs?.getString(_kSemesterLabel) ?? '';
-      courses = _decodeList(_prefs?.getString(_kCourses), CourseItem.fromJson);
+      final loadedSchedules =
+          _decodeList(_prefs?.getString(_kSchedules), ScheduleTable.fromJson);
+      if (loadedSchedules.isNotEmpty) {
+        schedules = loadedSchedules;
+        activeScheduleId =
+            _prefs?.getString(_kActiveScheduleId) ?? schedules.first.id;
+        if (!schedules.any((s) => s.id == activeScheduleId)) {
+          activeScheduleId = schedules.first.id;
+        }
+      } else {
+        // 兼容迁移旧版单课表缓存
+        final legacyLabel = _prefs?.getString(_kSemesterLabel) ?? '';
+        final legacyCourses =
+            _decodeList(_prefs?.getString(_kCourses), CourseItem.fromJson);
+        schedules = [
+          ScheduleTable(
+            id: 'default',
+            name: '我的课表',
+            semesterLabel: legacyLabel,
+            courses: legacyCourses,
+          ),
+        ];
+        activeScheduleId = 'default';
+      }
       grades = _decodeList(_prefs?.getString(_kGrades), GradeItem.fromJson);
       final sumStr = _prefs?.getString(_kGradeSummary);
       if (sumStr != null && sumStr.isNotEmpty) {
@@ -217,15 +258,184 @@ class AppStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> saveSchedule(ZhengfangScheduleResult res) async {
-    courses = res.courses;
-    if (res.semesterLabel.isNotEmpty) semesterLabel = res.semesterLabel;
+  Future<void> _persistSchedules() async {
     await _prefs?.setString(
-      _kCourses,
-      jsonEncode(courses.map((e) => e.toJson()).toList()),
+      _kSchedules,
+      jsonEncode(schedules.map((s) => s.toJson()).toList()),
     );
-    await _prefs?.setString(_kSemesterLabel, semesterLabel);
+    await _prefs?.setString(_kActiveScheduleId, activeScheduleId);
     notifyListeners();
+  }
+
+  void _replaceActiveSchedule(ScheduleTable updated) {
+    final idx = schedules.indexWhere((s) => s.id == activeSchedule.id);
+    if (idx >= 0) {
+      schedules = [
+        ...schedules.sublist(0, idx),
+        updated,
+        ...schedules.sublist(idx + 1),
+      ];
+    } else {
+      schedules = [updated, ...schedules];
+      activeScheduleId = updated.id;
+    }
+  }
+
+  /// 保存正方同步的课表（默认保留当前课表中用户手动添加的自定义课程，也支持另存为新课表）
+  Future<void> saveSchedule(
+    ZhengfangScheduleResult res, {
+    bool keepCustomCourses = true,
+    bool saveAsNew = false,
+  }) async {
+    if (saveAsNew) {
+      final newId = 'sch_${DateTime.now().millisecondsSinceEpoch}';
+      final title = res.semesterLabel.isNotEmpty ? res.semesterLabel : '教务导入课表';
+      final created = ScheduleTable(
+        id: newId,
+        name: title,
+        semesterLabel: res.semesterLabel,
+        courses: res.courses,
+      );
+      schedules = [...schedules, created];
+      activeScheduleId = newId;
+    } else {
+      final cur = activeSchedule;
+      final preserved = keepCustomCourses
+          ? cur.courses.where((c) => c.isCustom).toList()
+          : const <CourseItem>[];
+      _replaceActiveSchedule(
+        cur.copyWith(
+          semesterLabel:
+              res.semesterLabel.isNotEmpty ? res.semesterLabel : cur.semesterLabel,
+          courses: [...res.courses, ...preserved],
+        ),
+      );
+    }
+    await _persistSchedules();
+  }
+
+  // ---- 自定义课表本与单门课程增删改查 ----
+
+  Future<ScheduleTable> createSchedule({
+    required String name,
+    bool copyCurrent = false,
+  }) async {
+    final cleanName = name.trim().isEmpty ? '新建课表' : name.trim();
+    final cur = activeSchedule;
+    final newId = 'sch_${DateTime.now().millisecondsSinceEpoch}';
+    final copiedCourses = copyCurrent
+        ? cur.courses
+            .map(
+              (c) => c.copyWith(
+                id: 'c_${DateTime.now().microsecondsSinceEpoch}_${c.id}',
+              ),
+            )
+            .toList()
+        : <CourseItem>[];
+    final table = ScheduleTable(
+      id: newId,
+      name: cleanName,
+      semesterLabel: copyCurrent ? cur.semesterLabel : '',
+      totalWeeks: cur.totalWeeks,
+      maxSections: cur.maxSections,
+      showWeekend: cur.showWeekend,
+      showNonCurrentWeek: cur.showNonCurrentWeek,
+      courses: copiedCourses,
+    );
+    schedules = [...schedules, table];
+    activeScheduleId = newId;
+    await _persistSchedules();
+    return table;
+  }
+
+  Future<void> switchSchedule(String id) async {
+    if (!schedules.any((s) => s.id == id)) return;
+    activeScheduleId = id;
+    await _prefs?.setString(_kActiveScheduleId, activeScheduleId);
+    notifyListeners();
+  }
+
+  Future<void> updateActiveScheduleConfig({
+    String? name,
+    String? semesterLabel,
+    int? totalWeeks,
+    int? maxSections,
+    bool? showWeekend,
+    bool? showNonCurrentWeek,
+  }) async {
+    final cur = activeSchedule;
+    _replaceActiveSchedule(
+      cur.copyWith(
+        name: name != null && name.trim().isNotEmpty ? name.trim() : cur.name,
+        semesterLabel: semesterLabel ?? cur.semesterLabel,
+        totalWeeks: totalWeeks,
+        maxSections: maxSections,
+        showWeekend: showWeekend,
+        showNonCurrentWeek: showNonCurrentWeek,
+      ),
+    );
+    await _persistSchedules();
+  }
+
+  Future<void> deleteSchedule(String id) async {
+    if (schedules.length <= 1) {
+      schedules = [const ScheduleTable(id: 'default', name: '我的课表')];
+      activeScheduleId = 'default';
+    } else {
+      schedules = schedules.where((s) => s.id != id).toList();
+      if (!schedules.any((s) => s.id == activeScheduleId)) {
+        activeScheduleId = schedules.first.id;
+      }
+    }
+    await _persistSchedules();
+  }
+
+  Future<void> upsertCourse(CourseItem course) async {
+    final cur = activeSchedule;
+    final list = List<CourseItem>.from(cur.courses);
+    final idx = list.indexWhere((c) => c.id == course.id);
+    if (idx >= 0) {
+      list[idx] = course;
+    } else {
+      list.add(course);
+    }
+    _replaceActiveSchedule(cur.copyWith(courses: list));
+    await _persistSchedules();
+  }
+
+  Future<void> deleteCourse(String courseId) async {
+    final cur = activeSchedule;
+    final list = cur.courses.where((c) => c.id != courseId).toList();
+    _replaceActiveSchedule(cur.copyWith(courses: list));
+    await _persistSchedules();
+  }
+
+  Future<void> clearActiveScheduleCourses() async {
+    final cur = activeSchedule;
+    _replaceActiveSchedule(cur.copyWith(courses: const []));
+    await _persistSchedules();
+  }
+
+  String exportActiveScheduleJson() {
+    return jsonEncode(activeSchedule.toJson());
+  }
+
+  Future<ScheduleTable> importScheduleFromJson(String rawJson) async {
+    final decoded = jsonDecode(rawJson.trim());
+    if (decoded is! Map) {
+      throw const FormatException('课表数据格式无效');
+    }
+    final imported =
+        ScheduleTable.fromJson(Map<String, dynamic>.from(decoded));
+    final newId = 'sch_${DateTime.now().millisecondsSinceEpoch}';
+    final table = imported.copyWith(
+      id: newId,
+      name: imported.name.trim().isEmpty ? '导入课表' : imported.name.trim(),
+    );
+    schedules = [...schedules, table];
+    activeScheduleId = newId;
+    await _persistSchedules();
+    return table;
   }
 
   Future<void> saveGrades(ZhengfangGradesResult res) async {
@@ -416,7 +626,8 @@ class AppStore extends ChangeNotifier {
     tbResult = null;
     pddResult = null;
     jdResult = null;
-    courses = [];
+    schedules = [const ScheduleTable(id: 'default', name: '我的课表')];
+    activeScheduleId = 'default';
     grades = [];
     gradeSummary = const GradeSummary();
     exams = [];

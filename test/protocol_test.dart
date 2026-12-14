@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:qingzhou_campus/core/cookie_jar.dart';
 import 'package:qingzhou_campus/core/crypto_utils.dart';
 import 'package:qingzhou_campus/main.dart';
+import 'package:qingzhou_campus/models/campus_models.dart';
 import 'package:qingzhou_campus/services/parcel_service.dart';
 import 'package:qingzhou_campus/services/xcu_news_service.dart';
 import 'package:qingzhou_campus/services/zhengfang_service.dart';
@@ -91,6 +92,67 @@ void main() {
     expect(articles.first.title, '关于举办数字文献资源宣传推广系列活动的通知');
     expect(articles.first.date, '2026-11-30');
     expect(articles.first.url, 'https://www.xcu.edu.cn/info/1042/203248.htm');
+  });
+
+  test('Custom schedule CRUD, week formatting, and Zhengfang merge preservation',
+      () async {
+    expect(CourseItem.formatWeeksLabel([1, 2, 3, 4, 5, 6]), '1-6周');
+    expect(CourseItem.formatWeeksLabel([1, 3, 5, 7]), '1-7周(单)');
+    expect(CourseItem.formatWeeksLabel([2, 4, 6, 8]), '2-8周(双)');
+    expect(CourseItem.formatWeeksLabel([1, 4, 5, 6, 9]), '1,4-6,9周');
+
+    final store = AppStore();
+    await store.upsertCourse(
+      const CourseItem(
+        id: 'custom_1',
+        name: '考研数学自习',
+        teacher: '自习',
+        location: '图书馆 402',
+        weekday: 5,
+        startSection: 7,
+        endSection: 8,
+        weeks: [1, 2, 3, 4],
+        weeksRaw: '1-4周',
+        isCustom: true,
+        colorValue: 0xFFE8F5E9,
+        note: '刷真题',
+      ),
+    );
+    expect(store.courses.length, 1);
+    expect(store.courses.first.isCustom, isTrue);
+
+    // 正方课表同步时默认保留手动添加的自定义课程
+    await store.saveSchedule(
+      const ZhengfangScheduleResult(
+        studentName: '测试同学',
+        studentId: '2024001',
+        semesterLabel: '2026-2027 第1学期',
+        courses: [
+          CourseItem(
+            id: 'zf_0',
+            name: '数据结构',
+            teacher: '王老师',
+            location: '弘毅楼 302',
+            weekday: 1,
+            startSection: 1,
+            endSection: 2,
+            weeks: [1, 2, 3, 4],
+          ),
+        ],
+      ),
+    );
+    expect(store.courses.length, 2);
+    expect(store.courses.any((c) => c.name == '考研数学自习'), isTrue);
+    expect(store.courses.any((c) => c.name == '数据结构'), isTrue);
+
+    // 导出分享 JSON 并导入为新课表
+    final exported = store.exportActiveScheduleJson();
+    final imported = await store.importScheduleFromJson(exported);
+    expect(store.schedules.length, 2);
+    expect(imported.courses.length, 2);
+
+    await store.deleteCourse('custom_1');
+    expect(store.courses.length, 1);
   });
 
   testWidgets('QingzhouCampusApp renders 4-tab shell cleanly', (tester) async {

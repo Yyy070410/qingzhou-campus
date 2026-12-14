@@ -1,7 +1,7 @@
 name: qingzhou_campus
 description: "轻舟校园 - 轻量跨端校园助手（正方教务 5 合 1 · 超星学习通 · 淘宝/菜鸟/拼多多/京东快递与直出身份码）"
 publish_to: 'none'
-version: 2.0.0+2
+version: 2.1.0+3
 
 environment:
   sdk: '>=3.2.2 <4.0.0'

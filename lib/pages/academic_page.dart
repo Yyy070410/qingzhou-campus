@@ -7,6 +7,7 @@ import '../models/campus_models.dart';
 import '../services/xcu_news_service.dart';
 import '../services/zhengfang_service.dart';
 import '../state/app_store.dart';
+import '../widgets/custom_schedule_sheets.dart';
 import '../widgets/webview_login_page.dart';
 
 class AcademicPage extends StatefulWidget {
@@ -405,18 +406,47 @@ class _AcademicPageState extends State<AcademicPage>
     }
   }
 
-  void _showCourseDetail(CourseItem c) {
+  void _showCourseDetail(CourseItem c, AppStore store) {
     showModalBottomSheet<void>(
       context: context,
       builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              c.name,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    c.name,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: c.isCustom
+                        ? Theme.of(ctx).colorScheme.primaryContainer
+                        : Colors.grey.withOpacity(0.15),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    c.isCustom ? '自定义' : '教务导入',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: c.isCustom
+                          ? Theme.of(ctx).colorScheme.onPrimaryContainer
+                          : Colors.black54,
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 12),
             _infoRow(Icons.person_outline, '教师', c.teacher),
@@ -424,10 +454,68 @@ class _AcademicPageState extends State<AcademicPage>
             _infoRow(
               Icons.schedule_outlined,
               '时间',
-              '周${_weekdayChar(c.weekday)} 第${c.startSection}-${c.endSection}节 ${c.jcRaw}',
+              '周${_weekdayChar(c.weekday)} 第${c.startSection}-${c.endSection}节',
             ),
-            _infoRow(Icons.date_range_outlined, '周次', c.weeksRaw),
-            const SizedBox(height: 8),
+            _infoRow(
+              Icons.date_range_outlined,
+              '周次',
+              c.weeksRaw.isNotEmpty
+                  ? c.weeksRaw
+                  : CourseItem.formatWeeksLabel(c.weeks),
+            ),
+            if (c.note.isNotEmpty)
+              _infoRow(Icons.notes_outlined, '备注', c.note),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    Navigator.of(ctx).pop();
+                    final yes = await showDialog<bool>(
+                      context: context,
+                      builder: (dCtx) => AlertDialog(
+                        title: const Text('删除课程？'),
+                        content: Text('确定从当前课表中移除「${c.name}」吗？'),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.of(dCtx).pop(false),
+                            child: const Text('取消'),
+                          ),
+                          FilledButton(
+                            onPressed: () => Navigator.of(dCtx).pop(true),
+                            child: const Text('删除'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (yes == true) {
+                      await store.deleteCourse(c.id);
+                      _toast('已删除「${c.name}」');
+                    }
+                  },
+                  icon: const Icon(Icons.delete_outline,
+                      size: 16, color: Colors.red),
+                  label:
+                      const Text('删除', style: TextStyle(color: Colors.red)),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: () {
+                      Navigator.of(ctx).pop();
+                      showCourseEditorSheet(
+                        context: context,
+                        store: store,
+                        currentViewWeek: _viewWeek,
+                        existing: c,
+                      );
+                    },
+                    icon: const Icon(Icons.edit_outlined, size: 16),
+                    label: const Text('编辑课程'),
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),
@@ -454,93 +542,244 @@ class _AcademicPageState extends State<AcademicPage>
   }
 
   Widget _buildScheduleTab(AppStore store) {
-    final weekCourses =
-        store.courses.where((c) => c.isInWeek(_viewWeek)).toList();
+    final active = store.activeSchedule;
+    final maxW = active.totalWeeks;
+    final clampedWeek = _viewWeek.clamp(1, maxW);
+    final daysLimit = active.showWeekend ? 7 : 5;
+    final weekCourses = store.courses
+        .where((c) => c.weekday <= daysLimit && c.isInWeek(clampedWeek))
+        .toList();
+    final ghostCourses = active.showNonCurrentWeek
+        ? store.courses
+            .where((c) => c.weekday <= daysLimit && !c.isInWeek(clampedWeek))
+            .toList()
+        : const <CourseItem>[];
 
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+          padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
           child: Row(
             children: [
-              IconButton(
-                onPressed: _viewWeek > 1
-                    ? () => setState(() => _viewWeek--)
-                    : null,
-                icon: const Icon(Icons.chevron_left),
-                visualDensity: VisualDensity.compact,
-              ),
-              Text(
-                '第 $_viewWeek 周',
-                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
-              ),
-              IconButton(
-                onPressed: _viewWeek < 20
-                    ? () => setState(() => _viewWeek++)
-                    : null,
-                icon: const Icon(Icons.chevron_right),
-                visualDensity: VisualDensity.compact,
-              ),
-              if (store.semesterLabel.isNotEmpty)
-                Expanded(
-                  child: Text(
-                    store.semesterLabel,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12, color: Colors.black54),
+              // 多课表切换与自定义管理入口
+              InkWell(
+                onTap: () => showScheduleManagerSheet(
+                  context: context,
+                  store: store,
+                ),
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  constraints: const BoxConstraints(maxWidth: 118),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primaryContainer
+                        .withOpacity(0.55),
+                    borderRadius: BorderRadius.circular(8),
                   ),
-                )
-              else
-                const Spacer(),
-              FilledButton.tonalIcon(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          active.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onPrimaryContainer,
+                          ),
+                        ),
+                      ),
+                      const Icon(Icons.arrow_drop_down, size: 18),
+                    ],
+                  ),
+                ),
+              ),
+              IconButton(
+                onPressed: clampedWeek > 1
+                    ? () => setState(() => _viewWeek = clampedWeek - 1)
+                    : null,
+                icon: const Icon(Icons.chevron_left, size: 20),
+                visualDensity: VisualDensity.compact,
+              ),
+              InkWell(
+                onTap: () => setState(() => _viewWeek = store.currentWeek),
+                borderRadius: BorderRadius.circular(6),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  child: Text(
+                    '第 $clampedWeek 周',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14.5,
+                    ),
+                  ),
+                ),
+              ),
+              IconButton(
+                onPressed: clampedWeek < maxW
+                    ? () => setState(() => _viewWeek = clampedWeek + 1)
+                    : null,
+                icon: const Icon(Icons.chevron_right, size: 20),
+                visualDensity: VisualDensity.compact,
+              ),
+              const Spacer(),
+              IconButton.filledTonal(
+                tooltip: '添加自定义课程',
+                visualDensity: VisualDensity.compact,
+                onPressed: () => showCourseEditorSheet(
+                  context: context,
+                  store: store,
+                  currentViewWeek: clampedWeek,
+                ),
+                icon: const Icon(Icons.add, size: 19),
+              ),
+              const SizedBox(width: 4),
+              IconButton.outlined(
+                tooltip: '从正方教务同步（保留自定义课）',
+                visualDensity: VisualDensity.compact,
                 onPressed: _loading ? null : _refreshSchedule,
-                icon: const Icon(Icons.sync, size: 16),
-                label: const Text('同步课表'),
+                icon: const Icon(Icons.sync, size: 18),
               ),
             ],
           ),
         ),
         if (store.courses.isEmpty)
-          Expanded(
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.calendar_month_outlined,
-                      size: 48, color: Colors.black26),
-                  const SizedBox(height: 8),
-                  const Text('暂无本地课表，登录后一键导入'),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: _openLoginDialog,
-                    child: const Text('登录正方教务'),
-                  ),
-                ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
+            child: Card(
+              margin: EdgeInsets.zero,
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                child: Row(
+                  children: [
+                    const Icon(Icons.touch_app_outlined,
+                        size: 20, color: Colors.black54),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        '点击下方任意格子直接排课，也可一键导入教务课表',
+                        style: TextStyle(fontSize: 12, color: Colors.black54),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: _openLoginDialog,
+                      child: const Text('教务导入'),
+                    ),
+                  ],
+                ),
               ),
             ),
-          )
-        else
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(6, 4, 6, 16),
-              child: _buildTimetableGrid(weekCourses),
+          ),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(6, 4, 6, 16),
+            child: _buildTimetableGrid(
+              store: store,
+              active: active,
+              courses: weekCourses,
+              ghostCourses: ghostCourses,
+              viewWeek: clampedWeek,
             ),
           ),
+        ),
       ],
     );
   }
 
-  Widget _buildTimetableGrid(List<CourseItem> courses) {
+  Widget _buildTimetableGrid({
+    required AppStore store,
+    required ScheduleTable active,
+    required List<CourseItem> courses,
+    required List<CourseItem> ghostCourses,
+    required int viewWeek,
+  }) {
     const rowHeight = 52.0;
-    const totalSections = 12;
+    final totalSections = active.maxSections;
+    final daysCount = active.showWeekend ? 7 : 5;
     const leftColWidth = 28.0;
     final todayWd = DateTime.now().weekday;
+
+    Widget buildBlock(CourseItem c, double colWidth, {bool isGhost = false}) {
+      if (c.startSection > totalSections) return const SizedBox.shrink();
+      final endSec = c.endSection.clamp(c.startSection, totalSections);
+      final bgColor = isGhost
+          ? Colors.grey.withOpacity(0.12)
+          : (c.colorValue != null
+              ? Color(c.colorValue!)
+              : _courseColors[c.name.hashCode.abs() % _courseColors.length]);
+
+      return Positioned(
+        left: (c.weekday - 1) * colWidth + 1.5,
+        top: (c.startSection - 1) * rowHeight + 1.5,
+        width: colWidth - 3,
+        height: (endSec - c.startSection + 1) * rowHeight - 3,
+        child: InkWell(
+          onTap: () => _showCourseDetail(c, store),
+          borderRadius: BorderRadius.circular(6),
+          child: Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: bgColor,
+              borderRadius: BorderRadius.circular(6),
+              border: c.isCustom && !isGhost
+                  ? Border.all(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withOpacity(0.35),
+                      width: 1,
+                    )
+                  : null,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isGhost ? '[非本周] ${c.name}' : c.name,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: isGhost ? Colors.black38 : Colors.black87,
+                    height: 1.15,
+                  ),
+                ),
+                if (c.location.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    '@${c.location}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 9.5,
+                      color: isGhost ? Colors.black26 : Colors.black54,
+                      height: 1.1,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
     return Column(
       children: [
         Row(
           children: [
             const SizedBox(width: leftColWidth),
-            for (var wd = 1; wd <= 7; wd++)
+            for (var wd = 1; wd <= daysCount; wd++)
               Expanded(
                 child: Container(
                   padding: const EdgeInsets.symmetric(vertical: 6),
@@ -590,71 +829,41 @@ class _AcademicPageState extends State<AcademicPage>
               Expanded(
                 child: LayoutBuilder(
                   builder: (ctx, constraints) {
-                    final colWidth = constraints.maxWidth / 7;
-                    return Stack(
-                      children: [
-                        for (var s = 0; s < totalSections; s++)
-                          Positioned(
-                            top: s * rowHeight,
-                            left: 0,
-                            right: 0,
-                            child: Divider(
-                              height: 1,
-                              color: Colors.grey.withOpacity(0.18),
-                            ),
-                          ),
-                        for (final c in courses)
-                          Positioned(
-                            left: (c.weekday - 1) * colWidth + 1.5,
-                            top: (c.startSection - 1) * rowHeight + 1.5,
-                            width: colWidth - 3,
-                            height:
-                                (c.endSection - c.startSection + 1) * rowHeight -
-                                    3,
-                            child: InkWell(
-                              onTap: () => _showCourseDetail(c),
-                              borderRadius: BorderRadius.circular(6),
-                              child: Container(
-                                padding: const EdgeInsets.all(3),
-                                decoration: BoxDecoration(
-                                  color: _courseColors[
-                                      c.name.hashCode.abs() %
-                                          _courseColors.length],
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      c.name,
-                                      maxLines: 3,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 10.5,
-                                        fontWeight: FontWeight.w600,
-                                        color: Colors.black87,
-                                        height: 1.15,
-                                      ),
-                                    ),
-                                    if (c.location.isNotEmpty) ...[
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        '@${c.location}',
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 9.5,
-                                          color: Colors.black54,
-                                          height: 1.1,
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
+                    final colWidth = constraints.maxWidth / daysCount;
+                    return GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTapUp: (details) {
+                        final dx = details.localPosition.dx;
+                        final dy = details.localPosition.dy;
+                        final tappedWd =
+                            ((dx ~/ colWidth) + 1).clamp(1, daysCount);
+                        final tappedSec =
+                            ((dy ~/ rowHeight) + 1).clamp(1, totalSections);
+                        showCourseEditorSheet(
+                          context: context,
+                          store: store,
+                          currentViewWeek: viewWeek,
+                          initialWeekday: tappedWd,
+                          initialSection: tappedSec,
+                        );
+                      },
+                      child: Stack(
+                        children: [
+                          for (var s = 0; s < totalSections; s++)
+                            Positioned(
+                              top: s * rowHeight,
+                              left: 0,
+                              right: 0,
+                              child: Divider(
+                                height: 1,
+                                color: Colors.grey.withOpacity(0.18),
                               ),
                             ),
-                          ),
-                      ],
+                          for (final g in ghostCourses)
+                            buildBlock(g, colWidth, isGhost: true),
+                          for (final c in courses) buildBlock(c, colWidth),
+                        ],
+                      ),
                     );
                   },
                 ),
